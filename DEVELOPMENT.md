@@ -1,8 +1,8 @@
 # Development guide
 
 For anyone who wants to build, change or extend Kids TV Launcher, and for the person
-installing it on a box. The guide for parents is [README_EN.md](README_EN.md)
-([Tiếng Việt](README.md)).
+installing it on a box. The guide for parents is [docs/parent-guide.md](docs/parent-guide.md)
+([Tiếng Việt](README.vi.md)).
 
 ## Overview
 
@@ -129,7 +129,7 @@ adb shell input keyevent KEYCODE_HOME
 
 The fifth command disables Google's stock launcher so the Home button always lands on
 the new home screen. The TV now shows "Create a parent PIN"; the remaining steps are in
-[README_EN.md](README_EN.md#setup).
+[docs/parent-guide.md](docs/parent-guide.md#setup).
 
 **4. Turn on the family filter (recommended)**
 
