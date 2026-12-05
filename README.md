@@ -1,15 +1,25 @@
+<div align="center">
+
 # Kids TV Launcher
 
-**An Android TV launcher that turns a cheap TV box into a kids' TV: a PIN-locked app list, daily time limits and bedtime, all controlled from a parent's phone. No root, no cloud, no account.**
+**Turn a cheap Android TV box into a kids' TV. A PIN-locked app list, daily time limits and bedtime, all controlled from a parent's phone.**
 
-[English](README.md) | [Tiếng Việt](README.vi.md) · [Download the APK](https://github.com/trungtnm/kids-tv-launcher/releases/latest) · [Parent guide](docs/parent-guide.md) · [Development guide](DEVELOPMENT.md)
+No root, no cloud, no account: everything runs on the box and stays on your home Wi-Fi.
 
-<p align="center">
-  <img src="docs/screenshots/en/tv-home.jpg" width="48%" alt="Kids home screen on the TV">
-  <img src="docs/screenshots/en/tv-bedtime.jpg" width="48%" alt="Bedtime screen on the TV">
-</p>
+[![Release](https://img.shields.io/github/v/release/trungtnm/kids-tv-launcher)](https://github.com/trungtnm/kids-tv-launcher/releases/latest)
+![Platform: Android TV](https://img.shields.io/badge/platform-Android%20TV-3ddc84)
+![Kotlin 2.0](https://img.shields.io/badge/Kotlin-2.0-7f52ff)
+![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-4285f4)
+![minSdk 28](https://img.shields.io/badge/minSdk-28-blue)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
-## Why this exists
+<img src="docs/media/hero.png" alt="A profile's home screen on the TV next to the parent's phone admin page" width="860" />
+
+[English](README.md) | [Tiếng Việt](README.vi.md) · [**Download the APK**](https://github.com/trungtnm/kids-tv-launcher/releases/latest) · [Parent guide](docs/parent-guide.md) · [Development guide](DEVELOPMENT.md)
+
+</div>
+
+## Why
 
 A cheap Android TV box in a child's room comes with a browser, an app store and
 YouTube. The parental controls available for it tend to need a cloud account, a
@@ -18,25 +28,37 @@ Settings. The need is small: show only the apps a parent picked, stop at a set n
 minutes, lock at bedtime, and change any of it from the sofa without touching the TV
 remote. This app does that and nothing more, entirely on the box.
 
-## Features
+## What you get
 
-**For kids**
+| | |
+|---|---|
+| 🧸 **A plain home screen** | Only the apps a parent picked: no ads, no recommendations. One profile per child, each with its own app list, daily minutes and bedtime. |
+| 🔒 **A PIN on everything else** | Any app outside the list, including Settings and the Play Store, asks for the parent PIN. |
+| ⏰ **Limits that end kindly** | When time is up, or at bedtime, the TV shows a friendly message and an illustration instead of cutting out. |
+| 📱 **Remote control from the sofa** | Phone web admin: pause the TV, grant extra time, close the running app, launch an app, play a pasted YouTube link, set a sleep timer, wake the TV. |
+| 📊 **A viewing report** | What was watched today and a 7-day chart. |
+| 🔓 **Parent mode** | Unlocks everything for 15 minutes without counting against the child. |
+| 🌐 **Vietnamese and English** | On both the TV and the phone. |
+| 🏠 **Stays at home** | Everything runs on the box and stays on the home Wi-Fi. There is no server, no account and no telemetry. |
 
-- A plain home screen with only their apps: no ads, no recommendations.
-- One profile per child, each with its own app list, daily minutes and bedtime.
-- When time is up the TV shows a friendly message and an illustration instead of cutting
-  out.
+<p align="center">
+  <img src="docs/media/tour.gif" width="640" alt="Tour of the TV screens: home, parent PIN, a locked app, bedtime" />
+</p>
 
-**For parents**
+## Quick start
 
-- Any app outside the list, including Settings and the Play Store, asks for a PIN.
-- Phone web admin: pause the TV, grant extra time, close the running app, launch an app,
-  play a pasted YouTube link, set a sleep timer, wake the TV.
-- Viewing report: what was watched today and a 7-day chart.
-- Parent mode unlocks everything for 15 minutes without counting against the child.
-- Vietnamese and English on both the TV and the phone.
-- Everything runs on the box and stays on the home Wi-Fi. There is no server, no
-  account and no telemetry.
+Take the APK from the [latest release](https://github.com/trungtnm/kids-tv-launcher/releases/latest), or [build it yourself](#build-from-source). With developer options on (Settings → Device Preferences → About → press Build 7 times, then enable USB or network debugging):
+
+```sh
+adb connect <BOX_IP>:5555
+adb install -r app-release.apk
+adb shell settings put secure enabled_accessibility_services com.kidstv.launcher/com.kidstv.launcher.GuardService
+adb shell settings put secure accessibility_enabled 1
+adb shell pm disable-user --user 0 com.google.android.tvlauncher
+adb shell input keyevent KEYCODE_HOME
+```
+
+The TV now asks you to create a parent PIN. The full steps, including how to undo it all, are in the [development guide](DEVELOPMENT.md#first-install-on-a-box).
 
 ## Screenshots
 
@@ -88,10 +110,10 @@ One Android app (Kotlin, Jetpack Compose, minSdk 28) with no backend:
 The [development guide](DEVELOPMENT.md) covers the full API, debugging and the lessons
 learned on real hardware.
 
-## Build and install
+## Build from source
 
 You need JDK 17, the Android SDK (`platforms;android-34`, `build-tools;34.0.0`) and
-`adb`. Not in a hurry? Skip the build and take the APK from the
+`adb`. The quick start above uses a prebuilt APK from the
 [latest release](https://github.com/trungtnm/kids-tv-launcher/releases/latest).
 
 ```sh
@@ -104,20 +126,7 @@ echo "sdk.dir=$ANDROID_HOME" > local.properties   # path to your Android SDK
 The APK lands in `app/build/outputs/apk/release/app-release.apk` (about 1.7 MB). It is
 signed with the local debug key, which is enough for sideloading at home.
 
-Install on an Android TV with developer options on (Settings → Device Preferences →
-About → press Build 7 times, then enable USB or network debugging):
-
-```sh
-adb connect <BOX_IP>:5555
-adb install -r app/build/outputs/apk/release/app-release.apk
-adb shell settings put secure enabled_accessibility_services com.kidstv.launcher/com.kidstv.launcher.GuardService
-adb shell settings put secure accessibility_enabled 1
-adb shell pm disable-user --user 0 com.google.android.tvlauncher
-adb shell input keyevent KEYCODE_HOME
-```
-
-The TV now asks you to create a parent PIN. The last steps are in the
-[development guide](DEVELOPMENT.md#first-install-on-a-box), including how to undo it all.
+Install it with the [quick start](#quick-start) commands above, using the APK path printed here.
 
 ## Using the web admin
 
@@ -130,6 +139,22 @@ The TV now asks you to create a parent PIN. The last steps are in the
    viewing time.
 
 Day-to-day use and an FAQ are in the [parent guide](docs/parent-guide.md).
+
+## FAQ
+
+**Does it need root, a cloud account or the internet?** No. An accessibility service on the
+box does the blocking, and the phone talks to the box over your home Wi-Fi.
+
+**Can my child just open Settings or the Play Store?** Not without the PIN. Anything outside
+the allowed list is blocked and asks for it.
+
+**Does it filter what plays inside an app?** No. It controls which apps open and for how long;
+use YouTube Kids or a family DNS filter for content.
+
+**How do I go back to the stock launcher?** The [development guide](DEVELOPMENT.md#uninstall)
+has the uninstall steps.
+
+**Where do I start as a parent?** The [parent guide](docs/parent-guide.md) covers day-to-day use.
 
 ## Limits
 
