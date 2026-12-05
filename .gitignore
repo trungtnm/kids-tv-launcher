@@ -1,6 +1,10 @@
-.gradle/
-build/
-local.properties
-device-backup/
+
+*.apk
+*.jks
 *.keystore
+.DS_Store
+.gradle/
 .idea/
+build/
+device-backup/
+local.properties

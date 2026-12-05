@@ -1,152 +1,161 @@
 # Kids TV Launcher
 
-**Tiếng Việt** | [English](README_EN.md)
+**An Android TV launcher that turns a cheap TV box into a kids' TV: a PIN-locked app list, daily time limits and bedtime, all controlled from a parent's phone. No root, no cloud, no account.**
 
-Biến Android TV box trong phòng các bé thành một chiếc TV an toàn: bé chỉ thấy những
-ứng dụng ba mẹ cho phép, xem đủ giờ thì TV tự khóa, và ba mẹ điều khiển mọi thứ từ
-điện thoại.
+[English](README.md) | [Tiếng Việt](README.vi.md) · [Download the APK](https://github.com/trungtnm/kids-tv-launcher/releases/latest) · [Parent guide](docs/parent-guide.md) · [Development guide](DEVELOPMENT.md)
 
-Không cần root, không cần tài khoản hay dịch vụ bên ngoài. Mọi thứ chạy ngay trên box
-và chỉ trong mạng Wi‑Fi nhà bạn.
+<p align="center">
+  <img src="docs/screenshots/en/tv-home.jpg" width="48%" alt="Kids home screen on the TV">
+  <img src="docs/screenshots/en/tv-bedtime.jpg" width="48%" alt="Bedtime screen on the TV">
+</p>
 
-## Ảnh màn hình
+## Why this exists
 
-**Trên TV** (chụp từ box thật)
+A cheap Android TV box in a child's room comes with a browser, an app store and
+YouTube. The parental controls available for it tend to need a cloud account, a
+subscription or a rooted device, and many cannot stop a child from simply opening
+Settings. The need is small: show only the apps a parent picked, stop at a set number of
+minutes, lock at bedtime, and change any of it from the sofa without touching the TV
+remote. This app does that and nothing more, entirely on the box.
 
-| Màn hình chính của một hồ sơ | Ứng dụng ngoài danh sách bị khóa |
+## Features
+
+**For kids**
+
+- A plain home screen with only their apps: no ads, no recommendations.
+- One profile per child, each with its own app list, daily minutes and bedtime.
+- When time is up the TV shows a friendly message and an illustration instead of cutting
+  out.
+
+**For parents**
+
+- Any app outside the list, including Settings and the Play Store, asks for a PIN.
+- Phone web admin: pause the TV, grant extra time, close the running app, launch an app,
+  play a pasted YouTube link, set a sleep timer, wake the TV.
+- Viewing report: what was watched today and a 7-day chart.
+- Parent mode unlocks everything for 15 minutes without counting against the child.
+- Vietnamese and English on both the TV and the phone.
+- Everything runs on the box and stays on the home Wi-Fi. There is no server, no
+  account and no telemetry.
+
+## Screenshots
+
+**On the TV** (captured from a real box)
+
+| Home screen of a profile | Apps outside the list are locked |
 |---|---|
-| ![Màn hình chính](docs/screenshots/tv-home.jpg) | ![Ứng dụng bị khóa](docs/screenshots/tv-app-locked.jpg) |
+| ![Home screen](docs/screenshots/en/tv-home.jpg) | ![Locked app](docs/screenshots/en/tv-app-locked.jpg) |
 
-| Đến giờ đi ngủ | Nhập mã PIN của ba mẹ |
+| Bedtime | Entering the parent PIN |
 |---|---|
-| ![Giờ đi ngủ](docs/screenshots/tv-bedtime.jpg) | ![Nhập mã PIN](docs/screenshots/tv-pin.jpg) |
+| ![Bedtime](docs/screenshots/en/tv-bedtime.jpg) | ![PIN entry](docs/screenshots/en/tv-pin.jpg) |
 
-**Trên điện thoại** (trang quản lý dựng với dữ liệu mẫu)
+**On the phone** (the admin page rendered with sample data)
 
-| Điều khiển | Quản lý | Báo cáo |
+| Control | Manage | Reports |
 |---|---|---|
-| <img src="docs/screenshots/web-control.png" width="260" alt="Tab Điều khiển"> | <img src="docs/screenshots/web-manage.png" width="260" alt="Tab Quản lý"> | <img src="docs/screenshots/web-report.png" width="260" alt="Tab Báo cáo"> |
+| <img src="docs/screenshots/en/web-control.png" width="260" alt="Control tab"> | <img src="docs/screenshots/en/web-manage.png" width="260" alt="Manage tab"> | <img src="docs/screenshots/en/web-report.png" width="260" alt="Reports tab"> |
 
-## Ứng dụng làm được gì
+## How it works
 
-**Cho các bé**
+One Android app (Kotlin, Jetpack Compose, minSdk 28) with no backend:
 
-- Màn hình chính đơn giản, chỉ có các ứng dụng của bé, không quảng cáo và không gợi ý nội dung.
-- Mỗi bé một hồ sơ riêng với danh sách ứng dụng, số phút được xem mỗi ngày và giờ đi ngủ riêng.
-- Khi hết giờ hoặc đến giờ ngủ, TV hiện một lời nhắn nhẹ nhàng thay vì tắt đột ngột.
+```
+ Phone browser ──HTTP :8765──▶ WebServer (NanoHTTPD, JSON API + admin page)
+                                   │ commands
+                                   ▼
+ TV remote ──▶ LauncherActivity   Store (policy.json, usage.json, decide())
+               LockActivity  ◀──── ▲
+                                   │ verdict
+              GuardService (AccessibilityService)
+              watches the foreground app, blocks, counts time
+```
 
-**Cho ba mẹ**
+- **Blocking.** A `GuardService` accessibility service receives a window-change event
+  whenever an app comes to the front, asks `Store.decide(pkg)` for a verdict and, on a
+  block, opens `LockActivity` on top and closes the app. A 15-second tick counts viewing
+  time and re-checks the policy. The order of precedence is: parent mode, pause, extra
+  time, bedtime, daily quota, allowed app list.
+- **Why an accessibility service.** The box firmware offers no Device Owner and a single
+  user, so Android's own restricted profiles are not available. This is the one mechanism
+  that works without root.
+- **Admin page.** A single `index.html` with plain JavaScript and no build step, served
+  from the app's assets and talking to a small JSON API. Login is the parent PIN
+  (salted SHA-256) and returns a token; five wrong PINs lock entry for a minute.
+- **Storage.** Two JSON files written atomically (temp file and rename). The code is
+  about 1,600 lines of Kotlin.
 
-- Mọi ứng dụng ngoài danh sách, kể cả Cài đặt và cửa hàng ứng dụng, đều cần mã PIN.
-- Điều khiển từ điện thoại: tạm dừng TV, cho thêm giờ, tắt ứng dụng đang mở, mở nhanh một
-  ứng dụng, phát một video YouTube, hẹn giờ tắt và bật lại TV.
-- Xem hôm nay bé đã xem gì, bao lâu, và biểu đồ 7 ngày gần nhất.
-- Có tiếng Việt và tiếng Anh, trên cả TV lẫn điện thoại.
+The [development guide](DEVELOPMENT.md) covers the full API, debugging and the lessons
+learned on real hardware.
 
-## Cần chuẩn bị
+## Build and install
 
-- Một Android TV box chạy Android 9 trở lên.
-- Điện thoại và box dùng chung mạng Wi‑Fi nhà.
-- Một người rành máy tính cài giúp ứng dụng lên box. Việc này chỉ làm một lần, mất khoảng
-  15 phút.
+You need JDK 17, the Android SDK (`platforms;android-34`, `build-tools;34.0.0`) and
+`adb`. Not in a hurry? Skip the build and take the APK from the
+[latest release](https://github.com/trungtnm/kids-tv-launcher/releases/latest).
 
-## Cài đặt
+```sh
+git clone https://github.com/trungtnm/kids-tv-launcher.git
+cd kids-tv-launcher
+echo "sdk.dir=$ANDROID_HOME" > local.properties   # path to your Android SDK
+./gradlew assembleRelease
+```
 
-**1. Nhờ cài ứng dụng lên box**
+The APK lands in `app/build/outputs/apk/release/app-release.apk` (about 1.7 MB). It is
+signed with the local debug key, which is enough for sideloading at home.
 
-Gửi cho người cài giúp đường dẫn tới trang
-[Hướng dẫn phát triển](DEVELOPMENT.md#first-install-on-a-box). Ở đó có đủ các bước và file cài
-đặt (trang viết bằng tiếng Anh). Khi họ làm xong, TV hiện màn hình "Tạo mã PIN cho ba mẹ".
+Install on an Android TV with developer options on (Settings → Device Preferences →
+About → press Build 7 times, then enable USB or network debugging):
 
-**2. Tạo mã PIN**
+```sh
+adb connect <BOX_IP>:5555
+adb install -r app/build/outputs/apk/release/app-release.apk
+adb shell settings put secure enabled_accessibility_services com.kidstv.launcher/com.kidstv.launcher.GuardService
+adb shell settings put secure accessibility_enabled 1
+adb shell pm disable-user --user 0 com.google.android.tvlauncher
+adb shell input keyevent KEYCODE_HOME
+```
 
-Dùng remote nhập 4 đến 8 chữ số, bấm OK, rồi nhập lại lần nữa. Đừng để các bé thấy mã này.
+The TV now asks you to create a parent PIN. The last steps are in the
+[development guide](DEVELOPMENT.md#first-install-on-a-box), including how to undo it all.
 
-**3. Mở trang quản lý trên điện thoại**
+## Using the web admin
 
-Trên TV, chọn nút "Ba mẹ" và nhập mã PIN: góc trên màn hình hiện một mã QR. Dùng camera
-điện thoại quét mã đó, rồi nhập mã PIN trên điện thoại. Trên iPhone, bấm Chia sẻ → "Thêm
-vào MH chính" để có biểu tượng như một ứng dụng.
+1. On the TV choose **Parents** and enter the PIN. A QR code appears at the top of the
+   screen.
+2. Scan it with your phone (same Wi-Fi) and sign in with the PIN. On iOS, Share → Add to
+   Home Screen gives it an app icon.
+3. **Control** pauses the TV, grants time, launches or closes apps and plays YouTube
+   links. **Manage** edits each child's profile and allowed apps. **Reports** shows
+   viewing time.
 
-**4. Thiết lập cho từng bé**
+Day-to-day use and an FAQ are in the [parent guide](docs/parent-guide.md).
 
-Vào tab **Quản lý**, chọn hồ sơ, rồi đặt tên, số phút mỗi ngày, giờ đi ngủ và bật các ứng
-dụng bé được dùng. Bấm "Lưu thay đổi".
+## Limits
 
-Muốn đổi ngôn ngữ, kéo xuống cuối tab **Quản lý** và chọn "Tiếng Việt" hoặc "English".
-Lựa chọn này áp dụng cho cả màn hình TV và trang quản lý.
+- It controls which apps open and for how long. It does not filter content inside an
+  app, so use YouTube Kids or a family DNS filter for that.
+- The admin page uses plain HTTP, so keep it on the home network and never forward the
+  port.
+- A technical teenager can factory-reset the box with its hardware button.
+- There are no automated tests yet; testing so far has been on a real box through `adb`.
 
-### Nên làm thêm
+## Roadmap
 
-- **Chặn trang người lớn** trong mọi ứng dụng. Nhờ người cài giúp bật bộ lọc gia đình khi
-  cài ứng dụng.
-- **Gỡ trình duyệt, trình tải file và các kho ứng dụng lạ** khỏi box, vì đó là đường dẫn
-  đến nội dung không phù hợp.
-- **Dùng hồ sơ trẻ em trong YouTube** nếu bé còn nhỏ. Ứng dụng này quản lý việc bé được mở
-  ứng dụng nào và trong bao lâu, chứ không lọc nội dung bên trong từng ứng dụng.
+- Unit tests for the policy engine (`Store.decide()`), the part where a bug would matter
+  most.
+- Expiring login tokens and optional HTTPS with a pinned self-signed certificate.
+- Per-app time budgets, in addition to the per-profile daily limit.
+- A one-step installer for people without a computer, via wireless ADB pairing.
+- Weekday and weekend schedules.
 
-## Dùng hằng ngày
+## Built with coding agents
 
-### Trên TV
+Most of the code was written by coding agents working from my instructions, which is
+why the commit history comes from an agent account. I set the product direction, and the
+hardware lessons in the development guide come from testing on a real Amlogic box
+running Android TV 12.
 
-- **Đổi hồ sơ:** chọn hình tròn ở góc trên bên phải, rồi chọn bé đang xem.
-- **Chế độ ba mẹ:** chọn nút "Ba mẹ" và nhập mã PIN. Mọi ứng dụng mở khóa trong 15 phút và
-  không tính vào giờ xem của bé. Chọn "Khóa lại" khi xong.
-- **Khi TV bị khóa:** chọn "Ba mẹ mở khóa", nhập mã PIN, rồi chọn cho thêm 15, 30 hoặc
-  60 phút.
+## License
 
-### Trên điện thoại
-
-| Tab | Dùng để |
-|---|---|
-| **Điều khiển** | Tạm dừng TV, cho thêm giờ, tắt hoặc mở ứng dụng, phát link YouTube, đổi bé đang xem, hẹn giờ tắt, bật lại TV |
-| **Quản lý** | Sửa hồ sơ của từng bé, chọn ứng dụng được phép, đổi mã PIN, đổi ngôn ngữ |
-| **Báo cáo** | Xem hôm nay bé xem gì và thời gian xem trong 7 ngày |
-
-Một vài mẹo:
-
-- **Phát video YouTube:** trong ứng dụng YouTube trên điện thoại, bấm Chia sẻ → Sao chép
-  đường liên kết, rồi dán vào ô "Dán link YouTube" và bấm "Phát".
-- **Hẹn giờ tắt:** hết giờ, TV đóng ứng dụng đang xem và tắt màn hình. Bật lại bằng remote
-  hoặc nút "Bật TV" trên điện thoại.
-- **Khóa việc đổi hồ sơ:** bật "Đổi hồ sơ trên TV cần mã PIN" trong tab Quản lý để bé nhỏ
-  không tự chuyển sang hồ sơ của anh chị.
-
-## Câu hỏi thường gặp
-
-**Quên mã PIN thì làm sao?**
-Ứng dụng phải được gỡ rồi cài lại; hãy nhờ người đã cài giúp. Mã PIN và toàn bộ hồ sơ sẽ
-bị xóa, bạn thiết lập lại từ đầu.
-
-**Điện thoại không mở được trang quản lý.**
-Kiểm tra điện thoại đang dùng đúng Wi‑Fi nhà, không phải 4G. Nếu vẫn không được, địa chỉ
-IP của box có thể đã đổi; xem lại trong Cài đặt → Mạng trên TV. Bạn nên đặt IP cố định
-cho box trong bộ phát Wi‑Fi.
-
-**Ra ngoài có điều khiển được không?**
-Không. Trang quản lý chỉ hoạt động khi điện thoại ở cùng mạng Wi‑Fi với box.
-
-**Bấm "Bật TV" mà màn hình TV không sáng.**
-Nút này đánh thức box. Chiếc TV có tự bật theo hay không tùy vào tính năng HDMI‑CEC của
-TV; nếu không, hãy bật TV bằng remote của TV.
-
-**Bé có vượt qua được không?**
-Với trẻ nhỏ thì đây là rào chắn chắc chắn. Một đứa trẻ lớn rành công nghệ vẫn có thể khôi
-phục cài đặt gốc của box bằng nút cứng, và việc đó xóa toàn bộ thiết lập.
-
-**Cập nhật ứng dụng có mất dữ liệu không?**
-Không. Bản mới giữ nguyên mã PIN, hồ sơ và thời gian đã xem.
-
-**Muốn gỡ ứng dụng thì sao?**
-Nhờ người đã cài giúp làm theo mục "Uninstall" trong
-[Hướng dẫn phát triển](DEVELOPMENT.md#uninstall). Box trở lại màn hình chính gốc của Google.
-
-## Lưu ý về an toàn
-
-- Trang quản lý không mã hóa kết nối, nên chỉ dùng trong mạng nhà. Đừng mở cổng 8765 ra
-  Internet.
-
-## Dành cho người phát triển
-
-Hướng dẫn dựng từ mã nguồn, kiến trúc và API nằm trong [DEVELOPMENT.md](DEVELOPMENT.md)
-(tiếng Anh).
+[MIT](LICENSE)

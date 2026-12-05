@@ -1,6 +1,6 @@
-# Kids TV Launcher
+# Kids TV Launcher: parent guide
 
-[Tiếng Việt](README.md) | **English**
+[Back to the project README](../README.md) | [Tiếng Việt](../README.vi.md)
 
 Turn the Android TV box in your children's room into a safe TV: the kids only see the
 apps you allow, the TV locks itself when their time is up, and you control everything
@@ -15,17 +15,17 @@ inside your home Wi‑Fi network.
 
 | Home screen of a profile | Apps outside the list are locked |
 |---|---|
-| ![Home screen](docs/screenshots/en/tv-home.jpg) | ![Locked app](docs/screenshots/en/tv-app-locked.jpg) |
+| ![Home screen](screenshots/en/tv-home.jpg) | ![Locked app](screenshots/en/tv-app-locked.jpg) |
 
 | Bedtime | Entering the parent PIN |
 |---|---|
-| ![Bedtime](docs/screenshots/en/tv-bedtime.jpg) | ![PIN entry](docs/screenshots/en/tv-pin.jpg) |
+| ![Bedtime](screenshots/en/tv-bedtime.jpg) | ![PIN entry](screenshots/en/tv-pin.jpg) |
 
 **On the phone** (the admin page rendered with sample data)
 
 | Control | Manage | Reports |
 |---|---|---|
-| <img src="docs/screenshots/en/web-control.png" width="260" alt="Control tab"> | <img src="docs/screenshots/en/web-manage.png" width="260" alt="Manage tab"> | <img src="docs/screenshots/en/web-report.png" width="260" alt="Reports tab"> |
+| <img src="screenshots/en/web-control.png" width="260" alt="Control tab"> | <img src="screenshots/en/web-manage.png" width="260" alt="Manage tab"> | <img src="screenshots/en/web-report.png" width="260" alt="Reports tab"> |
 
 ## What it does
 
@@ -56,7 +56,7 @@ inside your home Wi‑Fi network.
 **1. Have the app installed on the box**
 
 Send the person helping you a link to the
-[development guide](DEVELOPMENT.md#first-install-on-a-box). It has every step and the
+[development guide](../DEVELOPMENT.md#first-install-on-a-box). It has every step and the
 install file. When they are done, the TV shows the "Create a parent PIN" screen.
 
 **2. Create the PIN**
@@ -143,7 +143,7 @@ No. A new version keeps the PIN, profiles and viewing time.
 
 **How do I remove the app?**
 Ask the person who installed it to follow "Uninstall" in the
-[development guide](DEVELOPMENT.md#uninstall). The box returns to Google's original home
+[development guide](../DEVELOPMENT.md#uninstall). The box returns to Google's original home
 screen.
 
 ## Safety notes
@@ -154,4 +154,4 @@ screen.
 ## For developers
 
 Building from source, the architecture and the API are covered in
-[DEVELOPMENT.md](DEVELOPMENT.md).
+[DEVELOPMENT.md](../DEVELOPMENT.md).
