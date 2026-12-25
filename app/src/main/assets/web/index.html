@@ -202,9 +202,22 @@ function logout() {
   token = ''; localStorage.removeItem('token'); clearInterval(timer); renderLogin();
 }
 
+// Opened by IP address (from the QR code): if this phone can also reach the box by name,
+// continue there, so the bookmark the parent saves survives a change of IP address.
+async function moveToName(host) {
+  if (!host || !/^[0-9.]+$/.test(location.hostname)) return false;
+  const url = `http://${host}:${location.port}`;
+  try {
+    await fetch(`${url}/api/status`, { mode: 'no-cors', signal: AbortSignal.timeout(2500) });
+  } catch (e) { return false; }
+  location.replace(url);
+  return true;
+}
+
 async function renderLogin(message = '') {
   const status = await fetch('/api/status').then((r) => r.json()).catch(() => ({ hasPin: true }));
   if (status.lang) setLang(status.lang);
+  if (await moveToName(status.host)) return;
   $('#app').innerHTML = `
     <h1>Kids TV</h1>
     <div class="card">

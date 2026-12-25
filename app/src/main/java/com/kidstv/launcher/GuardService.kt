@@ -61,6 +61,7 @@ class GuardService : AccessibilityService() {
         running = true
         instance = this
         web = WebServer(applicationContext).also { runCatching { it.start() } }
+        Mdns.start(applicationContext)
         registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
         handler.postDelayed(tick, TICK_SEC * 1000L)
     }
@@ -153,6 +154,7 @@ class GuardService : AccessibilityService() {
         handler.removeCallbacksAndMessages(null)
         runCatching { unregisterReceiver(screenOff) }
         web?.stop()
+        Mdns.stop()
         Store.flushUsage()
         super.onDestroy()
     }

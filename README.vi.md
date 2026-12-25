@@ -66,7 +66,8 @@ Dùng remote nhập 4 đến 8 chữ số, bấm OK, rồi nhập lại lần n�
 
 Trên TV, chọn nút "Ba mẹ" và nhập mã PIN: góc trên màn hình hiện một mã QR. Dùng camera
 điện thoại quét mã đó, rồi nhập mã PIN trên điện thoại. Trên iPhone, bấm Chia sẻ → "Thêm
-vào MH chính" để có biểu tượng như một ứng dụng.
+vào MH chính" để có biểu tượng như một ứng dụng. Từ lần sau bạn mở biểu tượng đó, không
+cần quét lại.
 
 **4. Thiết lập cho từng bé**
 
@@ -84,6 +85,49 @@ Lựa chọn này áp dụng cho cả màn hình TV và trang quản lý.
   đến nội dung không phù hợp.
 - **Dùng hồ sơ trẻ em trong YouTube** nếu bé còn nhỏ. Ứng dụng này quản lý việc bé được mở
   ứng dụng nào và trong bao lâu, chứ không lọc nội dung bên trong từng ứng dụng.
+
+### Giữ địa chỉ trang quản lý cố định
+
+Trang quản lý có một địa chỉ không bao giờ đổi: **`http://kidstv.local:8765`**. Khi bạn
+quét mã QR, điện thoại tự chuyển sang địa chỉ này nếu nó dùng được; bạn chỉ cần lưu dấu
+trang hoặc thêm vào màn hình chính, lần sau mở lại là vào thẳng.
+
+Địa chỉ này dùng được trên iPhone, iPad, máy Mac và điện thoại Android 12 trở lên. Nếu
+sau khi quét mã mà thanh địa chỉ vẫn hiện dãy số như `192.168.1.18`, điện thoại của bạn
+không hỗ trợ. Khi đó bạn có hai lựa chọn: quét lại mã QR mỗi khi dấu trang không mở được,
+hoặc đặt IP tĩnh cho box một lần theo các bước dưới đây.
+
+<details>
+<summary>Đặt IP tĩnh cho box (chỉ cần với điện thoại Android cũ)</summary>
+
+1. Trên TV, chọn "Ba mẹ", nhập mã PIN, rồi mở **Cài đặt** → **Mạng và Internet**.
+2. Chọn mạng Wi‑Fi đang kết nối. Ghi lại dòng "Địa chỉ IP" có dạng `192.168.1.18`.
+3. Kéo xuống chọn **Cài đặt IP** → **Tĩnh**, rồi nhập lần lượt:
+
+   | Màn hình | Nhập gì |
+   |---|---|
+   | Địa chỉ IP | Giữ ba số đầu của địa chỉ ở bước 2, đổi số cuối thành `200`. Ví dụ: `192.168.1.200` |
+   | Cổng | Giữ nguyên giá trị TV gợi ý, thường là `192.168.1.1` |
+   | Độ dài tiền tố mạng | Giữ nguyên `24` |
+   | DNS 1 | Nhập giống ô Cổng, ví dụ `192.168.1.1` |
+   | DNS 2 | `1.1.1.3` |
+
+4. Về màn hình chính và chọn "Khóa lại".
+5. Trên điện thoại, mở `http://192.168.1.200:8765` (thay bằng địa chỉ bạn vừa đặt), nhập
+   mã PIN, rồi lưu dấu trang hoặc thêm vào màn hình chính.
+
+Vài lưu ý:
+
+- Số cuối nên lớn, ví dụ `200`, để không trùng với thiết bị khác trong nhà. Nếu sau khi
+  đặt mà box mất mạng, làm lại các bước trên với số khác, hoặc chọn **DHCP** để trở về
+  như cũ.
+- Thiết lập này gắn với mạng Wi‑Fi hiện tại. Khi đổi bộ phát Wi‑Fi hoặc đổi tên mạng, bạn
+  cần đặt lại.
+- Nếu bạn rành bộ phát Wi‑Fi, cách khác là vào trang quản trị của nó và gắn cố định địa
+  chỉ cho box (thường gọi là "DHCP tĩnh" hoặc "Address reservation"). Khi đó không cần
+  đổi gì trên box.
+
+</details>
 
 ## Dùng hằng ngày
 
@@ -120,8 +164,8 @@ bị xóa, bạn thiết lập lại từ đầu.
 
 **Điện thoại không mở được trang quản lý.**
 Kiểm tra điện thoại đang dùng đúng Wi‑Fi nhà, không phải 4G. Nếu vẫn không được, địa chỉ
-IP của box có thể đã đổi; xem lại trong Cài đặt → Mạng trên TV. Bạn nên đặt IP cố định
-cho box trong bộ phát Wi‑Fi.
+IP của box có thể đã đổi; quét lại mã QR trên TV rồi lưu lại dấu trang. Xem thêm mục
+[Giữ địa chỉ trang quản lý cố định](#giữ-địa-chỉ-trang-quản-lý-cố-định).
 
 **Ra ngoài có điều khiển được không?**
 Không. Trang quản lý chỉ hoạt động khi điện thoại ở cùng mạng Wi‑Fi với box.

@@ -33,7 +33,8 @@ class WebServer(private val ctx: Context) : NanoHTTPD(PORT) {
         if (!uri.startsWith("/api/")) return json(Response.Status.NOT_FOUND, JSONObject().put("error", "not found"))
 
         if (uri == "/api/status") {
-            return ok(JSONObject().put("hasPin", Store.hasPin()).put("lockoutSec", Store.pinLockoutSec()).put("lang", Store.lang.value))
+            return ok(JSONObject().put("hasPin", Store.hasPin()).put("lockoutSec", Store.pinLockoutSec()).put("lang", Store.lang.value)
+                .put("host", Mdns.HOST))
         }
         if (uri == "/api/login" && s.method == Method.POST) {
             val pin = body(s).optString("pin")
