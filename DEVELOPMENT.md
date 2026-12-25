@@ -13,6 +13,7 @@ no backend. minSdk 28, targetSdk 34.
 |---|---|---|
 | Home screen | `LauncherActivity.kt` | App grid, profile picker, time-lock state, QR code of the admin page |
 | Lock screen | `LockActivity.kt` | Shows why the TV is locked, PIN entry and creation, granting extra time |
+| Voice message | `VoiceController.kt`, `VoiceTimeline.kt`, `VoiceActivity.kt` | Plays a parent's recording over the running app, the timing of each step, the screen the child sees |
 | UI components | `Ui.kt` | Backdrop, focusable cards, buttons, PIN pad, lock illustrations, QR code (ZXing) |
 | Texts | `Strings.kt` | Every text shown on the TV or returned to the web page, in Vietnamese and English |
 | Guard service | `GuardService.kt` | Accessibility service: watches the foreground app, blocks, counts time, sleep timer, wake |
@@ -37,6 +38,32 @@ The Kotlin files live in `app/src/main/java/com/kidstv/launcher/`.
 
 Order of precedence in `decide()`: parent mode → pause → extra time (`overrideUntil`) →
 bedtime → daily quota → allowed app list.
+
+### Powering off
+
+The sleep timer, the `off` action and an unanswered voice message all end in
+`GuardService.powerOff()`. It calls `Store.endViewing()`, which sets the same pause flag as
+the `pause` action, then goes home, closes the app and puts the box to sleep. The TV
+therefore stays paused after it is switched back on, until a parent resumes it.
+
+### Voice messages
+
+1. The phone sends the recording as the raw body of `POST /api/voice`. `WebServer` streams
+   it to the cache directory and checks that it has a sound track of at most 60 seconds
+   before anything on the TV is interrupted.
+2. `VoiceController.start()` remembers the app in front and the extra time left, sends a
+   media "pause" key, takes transient audio focus and opens `VoiceActivity`.
+3. `VoiceTimeline` holds the timing: playing, waiting for 30 seconds, "Keep watching"
+   offered, and power-off 3 minutes after the voice ended.
+4. The button closes the screen, which reveals the app underneath, and gives back the extra
+   time that passed. Quota is not affected because the launcher itself is in front.
+
+While a message is on the TV, `GuardService` puts `VoiceActivity` back in front of anything
+that covers it, including the home screen. The recording is deleted once it has been played.
+
+The page is plain HTTP, where browsers block `getUserMedia`, so it records through a file
+input. iOS may offer only its video recorder there, so any file with a sound track is
+accepted and only the sound is played.
 
 ### Storage
 
@@ -94,6 +121,17 @@ The release build is signed with the build machine's debug key. That is enough f
 sideloading onto a device at home, but every update must be signed with the same
 `~/.android/debug.keystore`; otherwise `adb install -r` refuses it and the app has to be
 uninstalled, which loses its data.
+
+## Test
+
+```sh
+./gradlew testDebugUnitTest
+```
+
+The tests run on the computer with Robolectric (Android 12, like the reference box). They
+drive the real `Store`, `GuardService` and `WebServer`; only Android's media decoder is
+replaced. `Store.clock` lets a test move time. The first run downloads the Android runtime
+that Robolectric needs.
 
 ## First install on a box
 
@@ -232,6 +270,7 @@ UTF‑8 JSON.
 | GET | `/api/state` | Profiles, lock state, running app, viewing time, app list, `lang` |
 | POST | `/api/policy` | Saves `profiles` and `switchLocked`, returns the state |
 | POST | `/api/action` | `{"type": ...}`, returns the state |
+| POST | `/api/voice` | Raw bytes of a recording (up to 64 MB and 60 seconds) to play on the TV, returns the state |
 | GET | `/api/icon?pkg=…&token=…` | PNG icon of an app |
 
 | `type` | Parameters | Effect |
@@ -243,14 +282,18 @@ UTF‑8 JSON.
 | `home` | | Go to the home screen |
 | `close` | | Go to the home screen and close the running app |
 | `wake` | | Wake the box |
+| `off` | | End viewing (as `pause` does), close the running app and turn the box off |
 | `launch` | `pkg` | Launch an app if the policy allows it |
 | `youtube` | `url` | Play a video in `com.google.android.youtube.tv` |
-| `sleep` | `minutes` | Set the sleep timer; 0 cancels |
+| `sleep` | `minutes` | Set the sleep timer, which ends like `off`; 0 cancels |
 | `lang` | `lang` | Set the language of the TV and the admin page: `vi` or `en` |
 | `pin` | `current`, `pin` | Change the PIN; revokes every token and returns a new one |
 
+The `voice` field of the state is `playing`, `waiting` or `can_resume` while a message is on
+the TV, and empty otherwise.
+
 Errors come back as `{"error": "..."}` with status 400, 401 (bad token; the page signs
-out), 403 (wrong current PIN when changing it) or 404. Five wrong PINs lock PIN entry
+out), 403 (wrong current PIN when changing it), 404 or 413 (recording too large). Five wrong PINs lock PIN entry
 for 60 seconds, shared between the web page and the TV lock screen.
 
 ## Lessons from the real device
@@ -290,8 +333,10 @@ when changing the code.
 - The app does not filter content inside individual apps.
 - A first install needs a computer and `adb`, because disabling the stock launcher can
   only be done from a shell.
-- There are no automated tests. Testing is manual, on a box through `adb` and the web
-  page.
+- After a voice message the child returns to the same place in the app. If they pressed Home
+  during the message, the app is launched again and may open on its own start page.
+- Whether a streaming app pauses and continues by itself depends on that app. Unit tests
+  cannot show it; try it on a box.
 
 ## Conventions
 

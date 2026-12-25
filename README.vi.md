@@ -39,7 +39,8 @@ và chỉ trong mạng Wi‑Fi nhà bạn.
 
 - Mọi ứng dụng ngoài danh sách, kể cả Cài đặt và cửa hàng ứng dụng, đều cần mã PIN.
 - Điều khiển từ điện thoại: tạm dừng TV, cho thêm giờ, tắt ứng dụng đang mở, mở nhanh một
-  ứng dụng, phát một video YouTube, hẹn giờ tắt và bật lại TV.
+  ứng dụng, phát một video YouTube, hẹn giờ tắt, tắt ngay và bật lại TV.
+- Nhắn bé bằng giọng nói: ghi âm trên điện thoại, TV tạm dừng và phát lời nhắn.
 - Xem hôm nay bé đã xem gì, bao lâu, và biểu đồ 7 ngày gần nhất.
 - Có tiếng Việt và tiếng Anh, trên cả TV lẫn điện thoại.
 
@@ -99,7 +100,7 @@ Lựa chọn này áp dụng cho cả màn hình TV và trang quản lý.
 
 | Tab | Dùng để |
 |---|---|
-| **Điều khiển** | Tạm dừng TV, cho thêm giờ, tắt hoặc mở ứng dụng, phát link YouTube, đổi bé đang xem, hẹn giờ tắt, bật lại TV |
+| **Điều khiển** | Tạm dừng TV, cho thêm giờ, tắt hoặc mở ứng dụng, phát link YouTube, nhắn bé bằng giọng nói, đổi bé đang xem, hẹn giờ tắt, tắt ngay hoặc bật lại TV |
 | **Quản lý** | Sửa hồ sơ của từng bé, chọn ứng dụng được phép, đổi mã PIN, đổi ngôn ngữ |
 | **Báo cáo** | Xem hôm nay bé xem gì và thời gian xem trong 7 ngày |
 
@@ -107,8 +108,14 @@ Một vài mẹo:
 
 - **Phát video YouTube:** trong ứng dụng YouTube trên điện thoại, bấm Chia sẻ → Sao chép
   đường liên kết, rồi dán vào ô "Dán link YouTube" và bấm "Phát".
-- **Hẹn giờ tắt:** hết giờ, TV đóng ứng dụng đang xem và tắt màn hình. Bật lại bằng remote
-  hoặc nút "Bật TV" trên điện thoại.
+- **Hẹn giờ tắt và "Tắt TV ngay":** TV đóng ứng dụng đang xem, tắt màn hình và dừng cho
+  phép xem. Bé bật lại TV vẫn thấy màn hình tạm dừng, cho đến khi ba mẹ bấm "Cho xem tiếp"
+  trên điện thoại hoặc mở khóa bằng mã PIN trên TV.
+- **Nhắn bằng giọng nói:** bấm "Ghi âm", nói tối đa 60 giây, nghe lại rồi bấm "Phát trên TV".
+  TV tạm dừng, phát lời nhắn, và 30 giây sau hiện nút "Xem tiếp" cho bé. Sau 3 phút không ai
+  bấm thì TV tự tắt và dừng cho phép xem. Nếu điện thoại không mở được máy ghi âm (thường
+  gặp trên iPhone), bấm "Chọn file hoặc quay video" và quay một video ngắn: TV chỉ phát phần
+  tiếng.
 - **Khóa việc đổi hồ sơ:** bật "Đổi hồ sơ trên TV cần mã PIN" trong tab Quản lý để bé nhỏ
   không tự chuyển sang hồ sơ của anh chị.
 

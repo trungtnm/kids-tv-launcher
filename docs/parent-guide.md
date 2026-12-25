@@ -40,7 +40,8 @@ inside your home Wi‑Fi network.
 
 - Every app outside the list, including Settings and the app store, needs the PIN.
 - Control from your phone: pause the TV, grant extra time, close the running app, launch
-  an app, play a YouTube video, set a sleep timer and wake the TV again.
+  an app, play a YouTube video, set a sleep timer, turn the TV off and wake it again.
+- Send a voice message: record it on your phone, and the TV pauses and plays it.
 - See what was watched today and for how long, plus a chart of the last 7 days.
 - Vietnamese and English, on both the TV and the phone.
 
@@ -103,7 +104,7 @@ or "English". The choice applies to the TV screens and the admin page.
 
 | Tab | Use it to |
 |---|---|
-| **Control** | Pause the TV, grant extra time, close or launch an app, play a YouTube link, switch who is watching, set a sleep timer, wake the TV |
+| **Control** | Pause the TV, grant extra time, close or launch an app, play a YouTube link, send a voice message, switch who is watching, set a sleep timer, turn the TV off or wake it |
 | **Manage** | Edit each child's profile, choose allowed apps, change the PIN, change the language |
 | **Reports** | See what was watched today and the viewing time over 7 days |
 
@@ -111,8 +112,14 @@ A few tips:
 
 - **Play a YouTube video:** in the YouTube app on your phone, tap Share → Copy link,
   paste it into "Paste a YouTube link" and tap "Play".
-- **Sleep timer:** when it runs out, the TV closes the running app and turns the screen
-  off. Turn it back on with the remote or the "Wake TV" button on your phone.
+- **Sleep timer and "Turn TV off now":** the TV closes the running app, turns the screen
+  off and stops viewing. A child who turns it back on sees the paused screen until you tap
+  "Resume" on your phone or unlock it with the PIN on the TV.
+- **Voice message:** tap "Record", speak for up to 60 seconds, listen to it, then tap "Play
+  on the TV". The TV pauses, plays the message, and shows the child a "Keep watching" button
+  30 seconds later. If nobody presses it within 3 minutes, the TV turns off and viewing
+  stops. If your phone does not open a recorder (common on iPhone), tap "Choose a file or
+  take a video" and take a short video: the TV plays only its sound.
 - **Lock profile switching:** turn on "Switching profiles on the TV needs the PIN" in
   the Manage tab so a younger child cannot move to an older sibling's profile.
 

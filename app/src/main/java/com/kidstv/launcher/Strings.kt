@@ -44,6 +44,16 @@ enum class S(private val vi: String, private val en: String) {
     ADD_MINUTES("Thêm %d phút", "Add %d min"),
     PARENT_MODE("Chế độ ba mẹ", "Parent mode"),
 
+    VOICE_PLAYING("Ba mẹ đang nói với con", "A message from your parents"),
+    VOICE_HEARD("Con làm theo lời ba mẹ nhé", "Do as your parents said"),
+    VOICE_RESUME("Xem tiếp", "Keep watching"),
+
+    WEB_VOICE_TV_OFF("TV đang tắt, hãy bật TV trước khi gửi lời nhắn", "The TV is off, wake it before sending a message"),
+    WEB_VOICE_BUSY("TV đang phát lời nhắn trước, hãy gửi lại sau ít giây", "The TV is still playing the previous message, try again in a few seconds"),
+    WEB_VOICE_TOO_LONG("Lời nhắn dài quá 60 giây", "The message is longer than 60 seconds"),
+    WEB_VOICE_TOO_BIG("File lời nhắn quá lớn (tối đa %d MB)", "The message file is too large (%d MB at most)"),
+    WEB_VOICE_UNREADABLE("TV không đọc được file ghi âm này", "The TV can't read this recording"),
+
     WEB_GUARD_OFF("Dịch vụ khóa trên TV chưa chạy", "The lock service on the TV is not running"),
     WEB_BAD_YOUTUBE("Link YouTube không hợp lệ", "That is not a valid YouTube link"),
     WEB_YOUTUBE_LOCKED("TV đang khóa YouTube: %s", "YouTube is locked on the TV: %s"),
