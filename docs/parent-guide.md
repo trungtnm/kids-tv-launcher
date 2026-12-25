@@ -68,7 +68,8 @@ code away from the kids.
 
 On the TV, choose "Parents" and enter the PIN: a QR code appears at the top of the
 screen. Scan it with your phone camera, then enter the PIN on the phone. On an iPhone,
-tap Share → "Add to Home Screen" to get an icon like a regular app.
+tap Share → "Add to Home Screen" to get an icon like a regular app. From then on, open
+that icon; there is no need to scan again.
 
 **4. Set up each child**
 
@@ -86,6 +87,51 @@ or "English". The choice applies to the TV screens and the admin page.
   they are a way to reach unsuitable content.
 - **Use a kids profile inside YouTube** if your child is young. This app controls which
   apps can be opened and for how long; it does not filter what is inside each app.
+
+### Keep the admin page address fixed
+
+The admin page has an address that never changes: **`http://kidstv.local:8765`**. When
+you scan the QR code, your phone moves to this address by itself if it can use it; just
+bookmark the page or add it to your home screen, and open that next time.
+
+The address works on iPhone, iPad, Mac and Android 12 or newer phones. If the address
+bar still shows numbers such as `192.168.1.18` after scanning, your phone does not
+support it. You then have two options: scan the QR code again whenever the bookmark
+stops working, or set a static IP on the box once with the steps below.
+
+<details>
+<summary>Set a static IP on the box (only needed for older Android phones)</summary>
+
+1. On the TV, choose "Parents", enter the PIN, then open **Settings** → **Network &
+   Internet**.
+2. Choose the connected Wi‑Fi network. Note the "IP address" line, which looks like
+   `192.168.1.18`.
+3. Scroll down to **IP settings** → **Static**, then enter in turn:
+
+   | Screen | What to enter |
+   |---|---|
+   | IP address | Keep the first three numbers of the address from step 2 and change the last one to `200`. Example: `192.168.1.200` |
+   | Gateway | Keep the value the TV suggests, usually `192.168.1.1` |
+   | Network prefix length | Keep `24` |
+   | DNS 1 | Same as the gateway, for example `192.168.1.1` |
+   | DNS 2 | `1.1.1.3` |
+
+4. Go back to the home screen and choose "Lock again".
+5. On your phone, open `http://192.168.1.200:8765` (use the address you just set), enter
+   the PIN, then bookmark the page or add it to your home screen.
+
+A few notes:
+
+- Pick a high last number such as `200` so it does not clash with another device at
+  home. If the box loses its connection afterwards, repeat the steps with a different
+  number, or choose **DHCP** to go back to how it was.
+- The setting belongs to the current Wi‑Fi network. If you replace the router or rename
+  the network, set it again.
+- If you are comfortable with your router, the alternative is to reserve an address for
+  the box in the router's admin page (often called "Static DHCP" or "Address
+  reservation"). Nothing changes on the box in that case.
+
+</details>
 
 ## Everyday use
 
@@ -124,8 +170,8 @@ and all profiles are erased and you set everything up from scratch.
 
 **My phone cannot open the admin page.**
 Check that the phone is on the home Wi‑Fi, not mobile data. If that is not it, the box's
-IP address may have changed; scan the QR code on the TV again. Giving the box a fixed IP
-address in your Wi‑Fi router avoids this.
+IP address may have changed; scan the QR code on the TV again and save the bookmark
+again. See also [Keep the admin page address fixed](#keep-the-admin-page-address-fixed).
 
 **Can I control it when I am away from home?**
 No. The admin page only works while the phone is on the same Wi‑Fi network as the box.

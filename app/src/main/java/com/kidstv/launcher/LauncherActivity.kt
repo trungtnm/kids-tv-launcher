@@ -87,6 +87,8 @@ class LauncherActivity : ComponentActivity() {
     }
 
     /** Address of the parents' web page, or null while the box has no LAN address. */
+    private val NAME_URL = "http://${Mdns.HOST}:${WebServer.PORT}"
+
     private fun adminUrl(): String? = Apps.lanAddress()?.let { "http://$it:${WebServer.PORT}" }
 
     private fun askParent() = startActivity(LockActivity.intent(this, LockActivity.KIND_PARENT, ""))
@@ -149,6 +151,7 @@ class LauncherActivity : ComponentActivity() {
                     Column {
                         Text(S.SCAN_QR.text(), color = TextPrimary, fontSize = 15.sp)
                         Text(url ?: S.NO_NETWORK.text(), color = TextSecondary, fontSize = 14.sp)
+                        if (url != null) Text(NAME_URL, color = TextSecondary, fontSize = 14.sp)
                     }
                     if (!GuardService.running) Text(S.GUARD_OFF.text(), color = Color(0xFFFFD60A), fontSize = 14.sp)
                     Pill(S.LOCK_AGAIN.text(), onClick = { Store.endParent() })
@@ -191,7 +194,7 @@ class LauncherActivity : ComponentActivity() {
                     Spacer(Modifier.height(26.dp))
                     QrCode(url, 190.dp)
                     Spacer(Modifier.height(14.dp))
-                    Text(url, color = TextSecondary, fontSize = 16.sp)
+                    Text("$url  ·  $NAME_URL", color = TextSecondary, fontSize = 16.sp)
                 }
             }
             return
