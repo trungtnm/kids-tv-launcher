@@ -43,6 +43,14 @@
             android:taskAffinity="com.kidstv.launcher.lock"
             android:screenOrientation="landscape" />
 
+        <activity
+            android:name=".VoiceActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.kidstv.launcher.voice"
+            android:screenOrientation="landscape" />
+
         <service
             android:name=".GuardService"
             android:exported="true"

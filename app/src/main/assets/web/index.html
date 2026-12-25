@@ -38,6 +38,7 @@
     background: var(--field); color: var(--accent); cursor: pointer;
   }
   button:active { opacity: .6; }
+  button:disabled { opacity: .5; cursor: default; }
   button.primary { background: var(--accent); color: #fff; }
   button.danger { background: var(--danger); color: #fff; }
   button.ok { background: var(--ok); color: #fff; }
@@ -88,6 +89,9 @@
 </head>
 <body>
 <main id="app"></main>
+<!-- Outside #app: a render while the phone's recorder is open must not destroy the input waiting for its file. -->
+<input type="file" id="voice-record" accept="audio/*" capture hidden>
+<input type="file" id="voice-choose" accept="audio/*,video/*" hidden>
 <script>
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -123,6 +127,20 @@ const TEXT = {
   wake: ["Bật TV", "Wake TV"],
   resume: ["Cho xem tiếp", "Resume"],
   pauseNow: ["Tạm dừng TV ngay", "Pause TV now"],
+  offNow: ["Tắt TV ngay", "Turn TV off now"],
+  offHint: ["Tắt TV cũng dừng cho phép xem. Muốn xem lại, bật TV rồi bấm “Cho xem tiếp”.", "Turning the TV off also stops viewing. To watch again, wake the TV and tap “Resume”."],
+  voiceTitle: ["Nhắn bé bằng giọng nói", "Voice message to the TV"],
+  voiceHint: ["Tối đa 60 giây. TV tạm dừng và phát lời nhắn; 30 giây sau mới hiện nút “Xem tiếp”. Sau 3 phút không ai bấm thì TV tự tắt.", "Up to 60 seconds. The TV pauses and plays it; a “Keep watching” button appears 30 seconds later. After 3 minutes with no press, the TV turns off."],
+  voiceRecord: ["Ghi âm", "Record"],
+  voiceChoose: ["Chọn file hoặc quay video", "Choose a file or take a video"],
+  voiceVideoHint: ["Nếu điện thoại không mở được máy ghi âm (thường gặp trên iPhone), hãy quay một video ngắn: TV chỉ phát phần tiếng.", "If your phone doesn't open a recorder (common on iPhone), take a short video: the TV plays only its sound."],
+  voiceSend: ["Phát trên TV", "Play on the TV"],
+  voiceSending: ["Đang gửi…", "Sending…"],
+  voiceDrop: ["Bỏ", "Discard"],
+  voiceTvOff: ["TV đang tắt. Hãy bật TV trước khi gửi lời nhắn.", "The TV is off. Wake it before sending a message."],
+  voiceTooBig: ["File quá lớn (tối đa 64 MB). Hãy ghi một lời nhắn ngắn hơn.", "The file is too large (64 MB at most). Record a shorter message."],
+  voicePlaying: ["Đang phát lời nhắn trên TV", "Playing the message on the TV"],
+  voicePlayed: ["Đã phát xong, TV đang chờ bé bấm “Xem tiếp”", "Message played, waiting for “Keep watching” on the TV"],
   plusMin: ["+{0} phút", "+{0} min"],
   cancelExtra: ["Hủy thêm giờ", "Cancel extra time"],
   appsOnTv: ["Ứng dụng trên TV", "Apps on the TV"],
@@ -185,12 +203,16 @@ let dirty = false;
 let editing = '';      // profile id shown in the editor
 let timer = null;
 let tab = localStorage.getItem('tab') || 'control';
+let voice = null;      // recording waiting to be sent: { file, url, sending, error }
+const MAX_VOICE_BYTES = 64 * 1024 * 1024;
 
 async function api(path, body) {
+  const file = body instanceof Blob;
+  const type = file ? 'application/octet-stream' : 'application/json; charset=utf-8';
   const res = await fetch(path, {
     method: body ? 'POST' : 'GET',
-    headers: Object.assign({ 'X-Token': token }, body ? { 'Content-Type': 'application/json; charset=utf-8' } : {}),
-    body: body ? JSON.stringify(body) : undefined,
+    headers: Object.assign({ 'X-Token': token }, body ? { 'Content-Type': type } : {}),
+    body: body && !file ? JSON.stringify(body) : body,
   });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && path !== '/api/login') { logout(); throw new Error('unauthorized'); }
@@ -199,7 +221,7 @@ async function api(path, body) {
 }
 
 function logout() {
-  token = ''; localStorage.removeItem('token'); clearInterval(timer); renderLogin();
+  token = ''; localStorage.removeItem('token'); clearInterval(timer); setVoice(null); renderLogin();
 }
 
 async function renderLogin(message = '') {
@@ -248,11 +270,38 @@ async function act(body) {
   catch (e) { alert(t('actFail') + e.message); return false; }
 }
 
+function setVoice(file) {
+  if (voice) URL.revokeObjectURL(voice.url);
+  voice = file ? { file, url: URL.createObjectURL(file), sending: false, error: file.size > MAX_VOICE_BYTES ? t('voiceTooBig') : '' } : null;
+}
+
+async function sendVoice() {
+  const sent = voice;
+  sent.sending = true; sent.error = ''; render();
+  try {
+    const next = await api('/api/voice', sent.file);
+    if (voice === sent) setVoice(null);
+    accept(next);
+    setTimeout(refresh, 1500);
+  } catch (e) {
+    sent.sending = false; sent.error = t('actFail') + e.message;
+  }
+  if (token) render();
+}
+
+for (const id of ['#voice-record', '#voice-choose']) {
+  $(id).onchange = (e) => {
+    const file = e.target.files[0];
+    e.target.value = ''; // so the same file can be picked again
+    if (file && state) { setVoice(file); render(); }
+  };
+}
+
 function start() {
   clearInterval(timer);
   refresh();
   const typing = () => document.activeElement && document.activeElement.tagName === 'INPUT';
-  timer = setInterval(() => { if (!document.hidden && !dirty && !typing()) refresh(); }, 10000);
+  timer = setInterval(() => { if (!document.hidden && !dirty && !voice && !typing()) refresh(); }, 10000);
 }
 
 function label(pkg) {
@@ -266,7 +315,8 @@ function render() {
   const limit = active.dailyLimitMin * 60;
   const extraLeft = Math.max(0, Math.round((state.overrideUntil - state.now) / 60000));
   const lockText = { paused: t('lockPaused'), bedtime: t('lockBedtime'), quota: t('lockQuota') }[state.lock];
-  const watching = state.current && state.current !== 'com.kidstv.launcher' ? label(state.current) : t('homeScreen');
+  const voiceText = state.voice ? t(state.voice === 'playing' ? 'voicePlaying' : 'voicePlayed') : '';
+  const watching = voiceText || (state.current && state.current !== 'com.kidstv.launcher' ? label(state.current) : t('homeScreen'));
   const p = draft.find((x) => x.id === editing);
   const todayApps = (state.todayApps[active.id]) || {};
   const topApps = Object.entries(todayApps).sort((a, b) => b[1] - a[1]).slice(0, 5);
@@ -303,12 +353,35 @@ function render() {
         </div>
         <div class="row" style="display:block">
           ${state.awake ? '' : `<button class="block ok" id="wake" style="margin-bottom:8px">${t('wake')}</button>`}
-          <button class="block ${state.paused ? 'ok' : 'danger'}" id="pause">${state.paused ? t('resume') : t('pauseNow')}</button>
+          <div class="buttons">
+            <button class="${state.paused ? 'ok' : 'danger'}" id="pause">${state.paused ? t('resume') : t('pauseNow')}</button>
+            ${state.awake ? `<button class="danger" id="off">${t('offNow')}</button>` : ''}
+          </div>
           <div class="buttons" style="margin-top:8px">
             ${[15, 30, 60].map((m) => `<button data-extra="${m}">${t('plusMin', m)}</button>`).join('')}
             ${extraLeft ? `<button data-extra="0">${t('cancelExtra')}</button>` : ''}
           </div>
+          <div class="muted" style="margin-top:10px">${t('offHint')}</div>
         </div>
+      </div>
+
+      <h2>${t('voiceTitle')}</h2>
+      <div class="card">
+        ${voice ? `
+          <audio controls preload="metadata" src="${voice.url}" style="width:100%"></audio>
+          <div class="error">${esc(voice.error)}</div>
+          <div class="buttons">
+            <button id="voicedrop" ${voice.sending ? 'disabled' : ''}>${t('voiceDrop')}</button>
+            <button class="primary" id="voicesend" ${voice.sending || voice.file.size > MAX_VOICE_BYTES ? 'disabled' : ''}>${voice.sending ? t('voiceSending') : t('voiceSend')}</button>
+          </div>`
+        : state.awake ? `
+          <div class="buttons">
+            <button class="primary" data-voice="record">${t('voiceRecord')}</button>
+            <button data-voice="choose">${t('voiceChoose')}</button>
+          </div>
+          <div class="muted" style="margin-top:10px">${t('voiceHint')}</div>
+          <div class="muted" style="margin-top:6px">${t('voiceVideoHint')}</div>`
+        : `<div class="muted">${t('voiceTvOff')}</div>`}
       </div>
 
       <h2>${t('appsOnTv')}</h2>
@@ -436,6 +509,10 @@ function render() {
   const touch = () => { dirty = true; $('.savebar').hidden = false; };
   if ($('#relock')) $('#relock').onclick = () => act({ type: 'lock' });
   $('#pause').onclick = () => act({ type: state.paused ? 'resume' : 'pause' });
+  if ($('#off')) $('#off').onclick = async () => { if (await act({ type: 'off' })) setTimeout(refresh, 3000); };
+  document.querySelectorAll('[data-voice]').forEach((b) => (b.onclick = () => $(`#voice-${b.dataset.voice}`).click()));
+  if ($('#voicedrop')) $('#voicedrop').onclick = () => { setVoice(null); render(); };
+  if ($('#voicesend')) $('#voicesend').onclick = sendVoice;
   if ($('#home')) $('#home').onclick = () => act({ type: 'home' });
   if ($('#wake')) $('#wake').onclick = async () => { if (await act({ type: 'wake' })) setTimeout(refresh, 1500); };
   document.querySelectorAll('[data-sleep]').forEach((b) => (b.onclick = () => act({ type: 'sleep', minutes: +b.dataset.sleep })));

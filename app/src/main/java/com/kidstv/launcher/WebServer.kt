@@ -8,13 +8,25 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.OutputStream
 import java.util.concurrent.ConcurrentHashMap
 
 /** Parent web admin, served on the home network. Every API call except login needs a token. */
-class WebServer(private val ctx: Context) : NanoHTTPD(PORT) {
+class WebServer(private val ctx: Context, port: Int = PORT) : NanoHTTPD(port) {
     companion object {
         const val PORT = 8765
         private const val MAX_BODY_BYTES = 256 * 1024
+        // A minute of plain audio needs a few MB, but iPhones without a web audio recorder send a short video instead.
+        const val MAX_VOICE_MB = 64
+        private const val MAX_VOICE_BYTES = MAX_VOICE_MB * 1024 * 1024L
+
+        private fun uploadDir(ctx: Context) = File(ctx.cacheDir, "voice")
+
+        /** Removes messages left behind when the app was stopped in the middle of one. */
+        fun deleteOldUploads(ctx: Context) {
+            uploadDir(ctx).deleteRecursively()
+        }
     }
 
     private val iconCache = ConcurrentHashMap<String, ByteArray>()
@@ -43,7 +55,10 @@ class WebServer(private val ctx: Context) : NanoHTTPD(PORT) {
 
         // Icons are loaded by <img> tags, which cannot send headers, so the token may come as a query parameter.
         val token = s.headers["x-token"] ?: s.parameters["token"]?.firstOrNull()
-        if (!Store.validToken(token)) return json(Response.Status.UNAUTHORIZED, JSONObject().put("error", "unauthorized"))
+        if (!Store.validToken(token)) {
+            discardBody(s)
+            return json(Response.Status.UNAUTHORIZED, JSONObject().put("error", "unauthorized"))
+        }
 
         return when {
             uri == "/api/state" && s.method == Method.GET -> ok(state())
@@ -53,6 +68,7 @@ class WebServer(private val ctx: Context) : NanoHTTPD(PORT) {
                 ok(state())
             }
             uri == "/api/action" && s.method == Method.POST -> action(body(s))
+            uri == "/api/voice" && s.method == Method.POST -> voice(s)
             else -> json(Response.Status.NOT_FOUND, JSONObject().put("error", "not found"))
         }
     }
@@ -65,6 +81,12 @@ class WebServer(private val ctx: Context) : NanoHTTPD(PORT) {
             "lock" -> Store.endParent()
             "wake" -> GuardService.instance?.wake() ?: return bad(S.WEB_GUARD_OFF.text())
             "close" -> GuardService.instance?.closeFront() ?: return bad(S.WEB_GUARD_OFF.text())
+            "off" -> {
+                val guard = GuardService.instance ?: return bad(S.WEB_GUARD_OFF.text())
+                guard.powerOff()
+                // No recheck: it could put the lock screen in a race with the trip home.
+                return ok(state())
+            }
             "home" -> if (GuardService.instance?.goHome() != true) return bad(S.WEB_GUARD_OFF.text())
             "sleep" -> Store.setSleep(b.optInt("minutes").coerceIn(0, 480))
             "youtube" -> {
@@ -99,6 +121,57 @@ class WebServer(private val ctx: Context) : NanoHTTPD(PORT) {
         val result = state()
         if (b.optString("type") == "pin") result.put("token", Store.newToken())
         return ok(result)
+    }
+
+    /** Takes a recording as the raw request body and plays it on the TV. The TV is only interrupted by a playable file. */
+    private fun voice(s: IHTTPSession): Response {
+        val length = s.headers["content-length"]?.toLongOrNull() ?: 0
+        if (length > MAX_VOICE_BYTES) {
+            return json(Response.Status.PAYLOAD_TOO_LARGE, JSONObject().put("error", S.WEB_VOICE_TOO_BIG.text(MAX_VOICE_MB)))
+                .apply { closeConnection(true) }
+        }
+        val guard = GuardService.instance
+        val obstacle = if (guard == null) S.WEB_GUARD_OFF else guard.voiceObstacle()
+        if (guard == null || obstacle != null) {
+            discardBody(s)
+            return bad((obstacle ?: S.WEB_GUARD_OFF).text())
+        }
+        val dir = uploadDir(ctx).apply { mkdirs() }
+        val file = File.createTempFile("message", null, dir)
+        var handedOver = false
+        try {
+            val received = file.outputStream().use { copyBody(s, length, it) }
+            val problem = if (received == 0L || received < length) S.WEB_VOICE_UNREADABLE
+            else VoiceController.checkFile(file) ?: guard.voiceObstacle()
+            if (problem != null) return bad(problem.text())
+            guard.playVoice(file)
+            handedOver = true
+        } finally {
+            if (!handedOver) file.delete()
+        }
+        return ok(state())
+    }
+
+    /** Copies up to [length] bytes of the request body and returns how many arrived. */
+    private fun copyBody(s: IHTTPSession, length: Long, out: OutputStream): Long {
+        val buffer = ByteArray(16 * 1024)
+        var total = 0L
+        while (total < length) {
+            val n = s.inputStream.read(buffer, 0, minOf(buffer.size.toLong(), length - total).toInt())
+            if (n < 0) break
+            out.write(buffer, 0, n)
+            total += n
+        }
+        return total
+    }
+
+    /** Reads past a refused body: left unread it would be taken for the next request, or the phone would see a broken connection instead of the error. */
+    private fun discardBody(s: IHTTPSession) {
+        val length = (s.headers["content-length"]?.toLongOrNull() ?: 0).coerceIn(0, MAX_VOICE_BYTES)
+        copyBody(s, length, object : OutputStream() {
+            override fun write(b: Int) = Unit
+            override fun write(b: ByteArray, off: Int, len: Int) = Unit
+        })
     }
 
     /** Extracts the 11-character video id from a pasted link, so only a rebuilt YouTube URL ever reaches the TV. */

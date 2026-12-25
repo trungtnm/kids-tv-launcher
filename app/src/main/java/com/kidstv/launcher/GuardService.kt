@@ -12,6 +12,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
+import java.io.File
 
 /**
  * Watches which app is in front. Anything the active profile may not use right
@@ -36,13 +37,15 @@ class GuardService : AccessibilityService() {
 
     private val handler = Handler(Looper.getMainLooper())
     private var web: WebServer? = null
+    private lateinit var voice: VoiceController
 
     private val tick = object : Runnable {
         override fun run() {
-            if (Store.takeDueSleep()) sleepNow()
+            val poweringOff = Store.takeDueSleep()
+            if (poweringOff) powerOff()
             val pkg = Store.currentPkg
-            val power = getSystemService(Context.POWER_SERVICE) as PowerManager
-            if (power.isInteractive && pkg.isNotEmpty() && pkg != packageName && !Store.parentActive()) {
+            // Opening the lock screen now would race with the trip home that powering off starts with.
+            if (!poweringOff && isAwake() && pkg.isNotEmpty() && pkg != packageName && !Store.parentActive()) {
                 Store.addUsage(pkg, TICK_SEC)
                 enforce(pkg)
             }
@@ -54,10 +57,14 @@ class GuardService : AccessibilityService() {
         override fun onReceive(context: Context, intent: Intent) {
             Store.endParent()
             Store.flushUsage()
+            // Without this the interrupted app could start playing again behind a dark screen.
+            if (voice.active) closeFront()
         }
     }
 
-    override fun onServiceConnected() {
+    public override fun onServiceConnected() {
+        voice = VoiceController(this, handler, onTimeout = ::powerOff)
+        WebServer.deleteOldUploads(this)
         running = true
         instance = this
         web = WebServer(applicationContext).also { runCatching { it.start() } }
@@ -69,6 +76,10 @@ class GuardService : AccessibilityService() {
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
         if (Store.isSystemSurface(pkg) || event.className?.toString() == FALLBACK_HOME) return
+        if (voice.active) {
+            if (pkg != packageName) voice.show()
+            return
+        }
         Store.currentPkg = pkg
         enforce(pkg)
     }
@@ -87,12 +98,43 @@ class GuardService : AccessibilityService() {
         }
     }
 
-    fun goHome(): Boolean = performGlobalAction(GLOBAL_ACTION_HOME)
+    private fun isAwake(): Boolean = (getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
 
-    fun open(pkg: String): Boolean = Apps.launch(this, pkg)
+    fun goHome(): Boolean {
+        dismissVoice()
+        return performGlobalAction(GLOBAL_ACTION_HOME)
+    }
+
+    fun open(pkg: String): Boolean {
+        dismissVoice()
+        return Apps.launch(this, pkg)
+    }
+
+    /** Why a voice message cannot be played right now, or null when it can. */
+    fun voiceObstacle(): S? = when {
+        !isAwake() -> S.WEB_VOICE_TV_OFF
+        VoiceController.stage.value == VoiceTimeline.Stage.PLAYING -> S.WEB_VOICE_BUSY
+        else -> null
+    }
+
+    /** Plays a checked voice message over whatever is on, and deletes [file] afterwards. */
+    fun playVoice(file: File) {
+        Log.i(TAG, "voice message, ${file.length()} bytes")
+        handler.post { voice.start(file) }
+    }
+
+    fun resumeAfterVoice() = voice.resume()
+
+    /** A parent opening something else from the phone replaces the message on the TV. */
+    private fun dismissVoice() {
+        handler.post {
+            if (voice.end() != null) voice.releaseFocus()
+        }
+    }
 
     /** Plays one video in the YouTube app. The id is validated by the caller. */
     fun openYoutubeVideo(videoId: String): Boolean = runCatching {
+        dismissVoice()
         startActivity(
             Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$videoId"))
                 .setPackage(YOUTUBE_PKG)
@@ -132,18 +174,25 @@ class GuardService : AccessibilityService() {
      * [then] runs once the app has been stopped.
      */
     fun closeFront(then: () -> Unit = {}) {
-        val pkg = Store.currentPkg
-        performGlobalAction(GLOBAL_ACTION_HOME)
-        handler.postDelayed({
-            if (pkg.isNotEmpty() && pkg != packageName) {
-                runCatching { (getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).killBackgroundProcesses(pkg) }
-            }
-            then()
-        }, 1500)
+        handler.post {
+            val pkg = voice.end() ?: Store.currentPkg
+            performGlobalAction(GLOBAL_ACTION_HOME)
+            handler.postDelayed({
+                if (pkg.isNotEmpty() && pkg != packageName) {
+                    runCatching { (getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).killBackgroundProcesses(pkg) }
+                }
+                voice.releaseFocus()
+                then()
+            }, 1500)
+        }
     }
 
-    /** Ends whatever is playing and puts the box to sleep. */
-    private fun sleepNow() = closeFront { performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) }
+    /** Ends the permission to watch and whatever is playing, then puts the box to sleep. */
+    fun powerOff() {
+        Log.i(TAG, "powering off")
+        Store.endViewing()
+        closeFront { performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) }
+    }
 
     override fun onInterrupt() {}
 
@@ -152,6 +201,10 @@ class GuardService : AccessibilityService() {
         instance = null
         handler.removeCallbacksAndMessages(null)
         runCatching { unregisterReceiver(screenOff) }
+        if (::voice.isInitialized) {
+            voice.end()
+            voice.releaseFocus()
+        }
         web?.stop()
         Store.flushUsage()
         super.onDestroy()
