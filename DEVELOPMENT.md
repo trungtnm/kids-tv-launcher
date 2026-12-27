@@ -19,6 +19,7 @@ no backend. minSdk 28, targetSdk 34.
 | Policy | `Store.kt` | Profiles, PIN, login tokens, viewing time, language, the `decide()` function |
 | App list | `Apps.kt` | Lists and launches apps, loads banners and icons |
 | Web server | `WebServer.kt` | NanoHTTPD on port 8765, JSON API, serves the admin page |
+| Local name | `Mdns.kt` | Answers mDNS queries for `kidstv.local` with the box's LAN address |
 | Admin page | `assets/web/index.html` | One HTML file with plain JavaScript and no build step |
 
 The Kotlin files live in `app/src/main/java/com/kidstv/launcher/`.
@@ -65,6 +66,24 @@ is Vietnamese and to English otherwise.
 The only text that follows the system locale is the accessibility service description in
 `res/values/strings.xml` and `res/values-vi/strings.xml`, because Android's own Settings
 screen shows it.
+
+### Stable address
+
+The router may give the box a new IP address at any time, so `Mdns.kt` is a small mDNS
+responder that answers `kidstv.local` with the current LAN address. It starts with the
+guard service, holds a Wi‑Fi multicast lock, and reopens its socket when the address
+changes.
+
+- It answers A queries, and answers AAAA queries with an NSEC record ("only A exists")
+  so that Apple devices do not wait for an IPv6 answer.
+- Queries from a source port other than 5353 get a plain unicast DNS reply, which is
+  what Android 12+ phones expect from their system resolver.
+- The QR code on the TV still encodes the IP address, because that works on every
+  phone. The login page then probes `http://kidstv.local:8765` (the `host` field of
+  `/api/status`) and, if the phone can reach it, moves there before signing in, so the
+  saved bookmark and the login token belong to the stable name.
+
+To test from a Mac: `dns-sd -G v4v6 kidstv.local`.
 
 ## Requirements
 
@@ -227,7 +246,7 @@ UTF‑8 JSON.
 
 | Method | Path | Content |
 |---|---|---|
-| GET | `/api/status` | `hasPin`, `lockoutSec`, `lang` |
+| GET | `/api/status` | `hasPin`, `lockoutSec`, `lang`, `host` (the mDNS name) |
 | POST | `/api/login` | `{"pin": "..."}`, returns `token` |
 | GET | `/api/state` | Profiles, lock state, running app, viewing time, app list, `lang` |
 | POST | `/api/policy` | Saves `profiles` and `switchLocked`, returns the state |
@@ -288,6 +307,8 @@ when changing the code.
   local network.
 - Login tokens do not expire; they are revoked only when the PIN changes.
 - The app does not filter content inside individual apps.
+- `kidstv.local` does not resolve on phones older than Android 12; those need the QR
+  code or a static IP on the box. Two boxes on one network would both claim the name.
 - A first install needs a computer and `adb`, because disabling the stock launcher can
   only be done from a shell.
 - There are no automated tests. Testing is manual, on a box through `adb` and the web

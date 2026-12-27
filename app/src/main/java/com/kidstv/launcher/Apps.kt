@@ -50,11 +50,15 @@ object Apps {
         runCatching { ctx.packageManager.getApplicationIcon(pkg).toBitmap(size, size) }.getOrNull()
 
     /** The box's address on the home network, for the web admin link. */
-    fun lanAddress(): String? = runCatching {
+    fun lanAddress(): String? = lan()?.second?.hostAddress
+
+    /** The home network interface and the box's IPv4 address on it. */
+    fun lan(): Pair<NetworkInterface, Inet4Address>? = runCatching {
         NetworkInterface.getNetworkInterfaces().asSequence()
             .filter { it.isUp && !it.isLoopback }
-            .flatMap { it.inetAddresses.asSequence() }
-            .firstOrNull { it is Inet4Address && it.isSiteLocalAddress }
-            ?.hostAddress
+            .firstNotNullOfOrNull { nif ->
+                nif.inetAddresses.asSequence().filterIsInstance<Inet4Address>()
+                    .firstOrNull { it.isSiteLocalAddress }?.let { nif to it }
+            }
     }.getOrNull()
 }
