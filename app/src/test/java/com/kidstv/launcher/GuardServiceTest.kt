@@ -228,14 +228,14 @@ class GuardServiceTest : TvTest() {
     private fun playLoudMessage() {
         volume = 4
         playMessage()
-        assertEquals(12, volume)
+        assertEquals(15, volume)
     }
 
     @Test
     fun `a message is loud and the volume goes back as soon as it ends`() {
         playLoudMessage()
         passSeconds(RECORDING_MS / 1000 - 1)
-        assertEquals(12, volume)
+        assertEquals(15, volume)
         passSeconds(2)
         assertEquals(Stage.WAITING, VoiceController.stage.value)
         assertEquals(4, volume)
@@ -255,7 +255,7 @@ class GuardServiceTest : TvTest() {
     fun `pressing Home during a message keeps it loud until it ends`() {
         playLoudMessage()
         inFront("com.example.home")
-        assertEquals(12, volume)
+        assertEquals(15, volume)
         passSeconds(RECORDING_MS / 1000 + 1)
         assertEquals(4, volume)
     }
@@ -306,7 +306,7 @@ class GuardServiceTest : TvTest() {
     fun `a refused second message leaves the saved volume alone`() {
         playLoudMessage()
         assertEquals(S.WEB_VOICE_BUSY, guard.voiceObstacle())
-        assertEquals(12, volume)
+        assertEquals(15, volume)
         passSeconds(RECORDING_MS / 1000 + 1)
         assertEquals(4, volume)
     }
@@ -316,7 +316,7 @@ class GuardServiceTest : TvTest() {
         playLoudMessage()
         passSeconds(RECORDING_MS / 1000 + 5)
         playMessage()
-        assertEquals(12, volume)
+        assertEquals(15, volume)
         passSeconds(RECORDING_MS / 1000 + 1)
         assertEquals(4, volume)
     }
@@ -326,7 +326,7 @@ class GuardServiceTest : TvTest() {
         guard.onDestroy()
         volume = 4
         VoiceVolume(app, audio).raise()
-        assertEquals(12, volume)
+        assertEquals(15, volume)
         startGuard()
         assertEquals(4, volume)
     }

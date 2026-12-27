@@ -3,7 +3,6 @@ package com.kidstv.launcher
 import android.content.Context
 import android.media.AudioManager
 import android.util.Log
-import kotlin.math.roundToInt
 
 /**
  * Makes a voice message loud enough to be heard, then puts the TV's volume back as it was.
@@ -14,14 +13,13 @@ class VoiceVolume(ctx: Context, private val audio: AudioManager) {
     companion object {
         private const val TAG = "KidsTV"
         private const val STREAM = AudioManager.STREAM_MUSIC
-        private const val LOUD = 0.8f
         private const val LEVEL = "level"
         private const val MUTED = "muted"
     }
 
     private val saved = ctx.getSharedPreferences("voice_volume", Context.MODE_PRIVATE)
 
-    /** Raises the volume to [LOUD] of the maximum; one that is already louder is left alone. */
+    /** Raises the volume to the maximum. */
     fun raise() {
         if (saved.contains(LEVEL)) return
         if (audio.isVolumeFixed) {
@@ -34,10 +32,9 @@ class VoiceVolume(ctx: Context, private val audio: AudioManager) {
             if (muted) audio.adjustStreamVolume(STREAM, AudioManager.ADJUST_UNMUTE, 0)
             val before = audio.getStreamVolume(STREAM)
             val max = audio.getStreamMaxVolume(STREAM)
-            val loud = (max * LOUD).roundToInt()
-            if (!muted && before >= loud) return@attempt
+            if (!muted && before == max) return@attempt
             saved.edit().putInt(LEVEL, before).putBoolean(MUTED, muted).apply()
-            if (before < loud) audio.setStreamVolume(STREAM, loud, 0)
+            audio.setStreamVolume(STREAM, max, 0)
             Log.i(TAG, "voice volume: $before (muted $muted) -> ${audio.getStreamVolume(STREAM)} of $max")
         }
     }
