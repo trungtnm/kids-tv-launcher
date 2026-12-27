@@ -11,11 +11,25 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.OutputStream
 import java.util.concurrent.ConcurrentHashMap
+import javax.net.ssl.SSLServerSocket
 
-/** Parent web admin, served on the home network. Every API call except login needs a token. */
-class WebServer(private val ctx: Context, port: Int = PORT) : NanoHTTPD(port) {
+/**
+ * Parent web admin, served on the home network. Every API call except login needs a token.
+ *
+ * The same pages are served twice: over HTTP, which any phone can open, and over HTTPS, which
+ * browsers require for the microphone and which only phones that trust the box's own certificate
+ * authority can open. The page itself moves to HTTPS once it finds that the phone can.
+ */
+class WebServer(
+    private val ctx: Context,
+    port: Int = PORT,
+    private val securePort: Int = SECURE_PORT,
+    address: () -> String? = Apps::lanAddress,
+) : NanoHTTPD(port) {
     companion object {
         const val PORT = 8765
+        const val SECURE_PORT = 8766
+        const val CA_PATH = "/kidstv-ca.crt"
         private const val MAX_BODY_BYTES = 256 * 1024
         // A minute of plain audio needs a few MB, but iPhones without a web audio recorder send a short video instead.
         const val MAX_VOICE_MB = 64
@@ -30,6 +44,38 @@ class WebServer(private val ctx: Context, port: Int = PORT) : NanoHTTPD(port) {
     }
 
     private val iconCache = ConcurrentHashMap<String, ByteArray>()
+    private val identity = TlsIdentity(File(ctx.filesDir, "https-ca.json"), address)
+    @Volatile private var secure: SecureListener? = null
+
+    /** The HTTPS port, or null while HTTPS is not available. */
+    val listeningSecurePort: Int? get() = secure?.takeIf { it.wasStarted() }?.listeningPort
+
+    private inner class SecureListener : NanoHTTPD(securePort) {
+        init {
+            val sockets = identity.sslContext().serverSocketFactory
+            setServerSocketFactory {
+                (sockets.createServerSocket() as SSLServerSocket).apply {
+                    // Android 9 has no TLS 1.3, and its defaults still include versions that browsers have dropped.
+                    enabledProtocols = supportedProtocols.filter { it == "TLSv1.2" || it == "TLSv1.3" }.toTypedArray()
+                }
+            }
+        }
+
+        override fun serve(session: IHTTPSession): Response = this@WebServer.serve(session)
+    }
+
+    override fun start(timeout: Int, daemon: Boolean) {
+        super.start(timeout, daemon)
+        // The HTTP page can do everything but record directly, so it must not depend on HTTPS.
+        secure = runCatching { SecureListener().also { it.start(timeout, daemon) } }
+            .onFailure { Log.w("KidsTV", "https is off: $it") }.getOrNull()
+    }
+
+    override fun stop() {
+        secure?.stop()
+        secure = null
+        super.stop()
+    }
 
     override fun serve(session: IHTTPSession): Response = try {
         route(session)
@@ -40,13 +86,15 @@ class WebServer(private val ctx: Context, port: Int = PORT) : NanoHTTPD(port) {
     private fun route(s: IHTTPSession): Response {
         val uri = s.uri
         if (s.method == Method.GET && (uri == "/" || uri == "/index.html")) return asset("web/index.html", "text/html; charset=utf-8")
+        if (s.method == Method.GET && uri == "/trust") return asset("web/trust.html", "text/html; charset=utf-8")
+        if (s.method == Method.GET && uri == CA_PATH) return caCertificate()
         if (s.method == Method.GET && uri == "/manifest.json") return asset("web/manifest.json", "application/manifest+json")
         if (s.method == Method.GET && uri == "/app-icon.png") return png(appIcon())
         if (!uri.startsWith("/api/")) return json(Response.Status.NOT_FOUND, JSONObject().put("error", "not found"))
 
         if (uri == "/api/status") {
             return ok(JSONObject().put("hasPin", Store.hasPin()).put("lockoutSec", Store.pinLockoutSec()).put("lang", Store.lang.value)
-                .put("host", Mdns.HOST))
+                .put("host", Mdns.HOST).put("httpsPort", listeningSecurePort ?: 0))
         }
         if (uri == "/api/login" && s.method == Method.POST) {
             val pin = body(s).optString("pin")
@@ -223,6 +271,16 @@ class WebServer(private val ctx: Context, port: Int = PORT) : NanoHTTPD(port) {
     private fun png(bytes: ByteArray): Response =
         newFixedLengthResponse(Response.Status.OK, "image/png", ByteArrayInputStream(bytes), bytes.size.toLong())
             .apply { addHeader("Cache-Control", "max-age=86400") }
+
+    /** The type makes Safari offer it as a profile; the attachment makes Chrome on Android save the file that its Settings app asks for. */
+    private fun caCertificate(): Response {
+        val bytes = identity.caCertificate().encoded
+        return newFixedLengthResponse(Response.Status.OK, "application/x-x509-ca-cert", ByteArrayInputStream(bytes), bytes.size.toLong())
+            .apply {
+                addHeader("Content-Disposition", "attachment; filename=\"${CA_PATH.drop(1)}\"")
+                addHeader("Cache-Control", "no-store")
+            }
+    }
 
     private fun asset(path: String, mime: String): Response {
         val bytes = ctx.assets.open(path).use { it.readBytes() }
