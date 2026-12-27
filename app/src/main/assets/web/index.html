@@ -134,6 +134,15 @@ const TEXT = {
   voiceRecord: ["Ghi âm", "Record"],
   voiceChoose: ["Chọn file hoặc quay video", "Choose a file or take a video"],
   voiceVideoHint: ["Nếu điện thoại không mở được máy ghi âm (thường gặp trên iPhone), hãy quay một video ngắn: TV chỉ phát phần tiếng.", "If your phone doesn't open a recorder (common on iPhone), take a short video: the TV plays only its sound."],
+  recStart: ["Bấm để ghi âm", "Tap to record"],
+  recWaiting: ["Đang mở micro…", "Opening the microphone…"],
+  recRunning: ["Đang ghi âm", "Recording"],
+  recSend: ["Gửi lên TV", "Send to the TV"],
+  recHint: ["Bấm để bắt đầu nói, bấm “Gửi lên TV” khi nói xong.", "Tap to start talking, then tap “Send to the TV” when you are done."],
+  recDenied: ["Trình duyệt chưa được dùng micro. Hãy cho phép micro cho trang này trong cài đặt trình duyệt, hoặc chọn file bên dưới.", "The browser may not use the microphone. Allow it for this page in the browser settings, or choose a file below."],
+  recFailed: ["Không ghi âm được trên điện thoại này. Hãy thử lại hoặc chọn file bên dưới.", "This phone couldn't record. Try again or choose a file below."],
+  trustHint: ["Muốn ghi âm thẳng bằng micro, không phải quay video? Cài chứng chỉ của TV một lần.", "Want to record straight from the microphone, without a video? Install the TV's certificate once."],
+  trustOpen: ["Xem cách cài", "Show me how"],
   voiceSend: ["Phát trên TV", "Play on the TV"],
   voiceSending: ["Đang gửi…", "Sending…"],
   voiceDrop: ["Bỏ", "Discard"],
@@ -205,6 +214,14 @@ let timer = null;
 let tab = localStorage.getItem('tab') || 'control';
 let voice = null;      // recording waiting to be sent: { file, url, sending, error }
 const MAX_VOICE_BYTES = 64 * 1024 * 1024;
+let mic = null;        // recording in progress: { stream, recorder, chunks, startedAt, clock, then }
+let micError = '';
+let httpsPort = 0;     // 0 while the TV offers no HTTPS
+const MAX_RECORD_MS = 59500; // the TV refuses more than 61 seconds, and timers of a page in the background run late
+// iPhones before iOS 18.4 only know the second one.
+const RECORD_TYPES = ['audio/webm;codecs=opus', 'audio/mp4'];
+// Browsers hide the microphone from pages without a trusted HTTPS connection.
+const canRecord = () => !!(window.isSecureContext && window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 
 async function api(path, body) {
   const file = body instanceof Blob;
@@ -221,25 +238,45 @@ async function api(path, body) {
 }
 
 function logout() {
-  token = ''; localStorage.removeItem('token'); clearInterval(timer); setVoice(null); renderLogin();
+  token = ''; localStorage.removeItem('token'); clearInterval(timer); stopRecording('drop'); setVoice(null); renderLogin();
 }
 
-// Opened by IP address (from the QR code): if this phone can also reach the box by name,
-// continue there, so the bookmark the parent saves survives a change of IP address.
-async function moveToName(host) {
-  if (!host || !/^[0-9.]+$/.test(location.hostname)) return false;
-  const url = `http://${host}:${location.port}`;
+async function canReach(url) {
   try {
     await fetch(`${url}/api/status`, { mode: 'no-cors', signal: AbortSignal.timeout(2500) });
+    return true;
   } catch (e) { return false; }
-  location.replace(url);
-  return true;
+}
+
+// Finds a better address for the box that this phone can use, or null. HTTPS works once the phone trusts
+// the TV's certificate and allows recording. The name works on phones with mDNS and, unlike the IP address
+// in the QR code, stays the same, so it is the one to bookmark.
+async function betterAddress(status, signedIn) {
+  const here = location.hostname;
+  const secure = location.protocol === 'https:';
+  const byIp = /^[0-9.]+$/.test(here);
+  if (!status.host || (!byIp && here !== status.host)) return null;
+  const urls = [];
+  if (status.httpsPort && !(secure && !byIp)) urls.push(`https://${status.host}:${status.httpsPort}`);
+  if (status.httpsPort && byIp && !secure) urls.push(`https://${here}:${status.httpsPort}`);
+  // The sign-in belongs to one address, so a signed-in parent is only moved for the gain of HTTPS.
+  if (byIp && !secure && !signedIn) urls.push(`http://${status.host}:${location.port}`);
+  const reachable = urls.map(canReach);
+  for (let i = 0; i < urls.length; i++) if (await reachable[i]) return urls[i];
+  return null;
+}
+
+async function getStatus() {
+  const status = await fetch('/api/status').then((r) => r.json()).catch(() => ({ hasPin: true }));
+  httpsPort = status.httpsPort || 0;
+  return status;
 }
 
 async function renderLogin(message = '') {
-  const status = await fetch('/api/status').then((r) => r.json()).catch(() => ({ hasPin: true }));
+  const status = await getStatus();
   if (status.lang) setLang(status.lang);
-  if (await moveToName(status.host)) return;
+  const better = await betterAddress(status, false);
+  if (better) return location.replace(better);
   $('#app').innerHTML = `
     <h1>Kids TV</h1>
     <div class="card">
@@ -302,6 +339,62 @@ async function sendVoice() {
   if (token) render();
 }
 
+async function startRecording() {
+  if (mic) return;
+  const mine = mic = { chunks: [], then: 'keep' };
+  micError = ''; render();
+  try {
+    mine.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (mic !== mine) { release(mine); return; } // dropped while the phone was asking for permission
+    const mimeType = RECORD_TYPES.find((x) => MediaRecorder.isTypeSupported(x));
+    mine.recorder = new MediaRecorder(mine.stream, mimeType ? { mimeType } : {});
+    mine.recorder.ondataavailable = (e) => { if (e.data.size) mine.chunks.push(e.data); };
+    mine.recorder.onstop = () => finishRecording(mine);
+    mine.recorder.start();
+    mine.startedAt = Date.now();
+    mine.clock = setInterval(() => {
+      if (Date.now() - mine.startedAt >= MAX_RECORD_MS) return stopRecording('keep');
+      if ($('#rectime')) $('#rectime').textContent = recordedTime();
+    }, 250);
+  } catch (e) {
+    release(mine);
+    if (mic !== mine) return;
+    mic = null;
+    micError = t(e.name === 'NotAllowedError' ? 'recDenied' : 'recFailed');
+  }
+  render();
+}
+
+const recordedTime = () => `0:${String(Math.floor((Date.now() - mic.startedAt) / 1000)).padStart(2, '0')} / 1:00`;
+
+function release(recording) {
+  clearInterval(recording.clock);
+  if (recording.stream) recording.stream.getTracks().forEach((track) => track.stop());
+}
+
+// What happens to the recording: 'send' it now, 'keep' it to listen to first, or 'drop' it.
+function stopRecording(then) {
+  if (!mic) return;
+  mic.then = then;
+  if (mic.recorder && mic.recorder.state !== 'inactive') mic.recorder.stop();
+  else if (then === 'drop') { release(mic); mic = null; }
+}
+
+// Also runs when the phone ends the recording by itself, for example for a call; the message is then kept, not sent.
+function finishRecording(done) {
+  release(done);
+  if (mic !== done) return;
+  mic = null;
+  if (done.then !== 'drop') {
+    const file = new Blob(done.chunks, { type: done.recorder.mimeType });
+    if (file.size) setVoice(file); else micError = t('recFailed');
+    if (file.size && done.then === 'send') { sendVoice(); return; }
+  }
+  if (token && state) render();
+}
+
+window.addEventListener('pagehide', () => stopRecording('drop'));
+
 for (const id of ['#voice-record', '#voice-choose']) {
   $(id).onchange = (e) => {
     const file = e.target.files[0];
@@ -313,8 +406,13 @@ for (const id of ['#voice-record', '#voice-choose']) {
 function start() {
   clearInterval(timer);
   refresh();
+  getStatus().then(async (status) => {
+    const better = await betterAddress(status, true);
+    if (better && !dirty && !voice && !mic) location.replace(better);
+    else if (state && !dirty && !typing()) render(); // the recording card depends on the HTTPS port
+  });
   const typing = () => document.activeElement && document.activeElement.tagName === 'INPUT';
-  timer = setInterval(() => { if (!document.hidden && !dirty && !voice && !typing()) refresh(); }, 10000);
+  timer = setInterval(() => { if (!document.hidden && !dirty && !voice && !mic && !typing()) refresh(); }, 10000);
 }
 
 function label(pkg) {
@@ -380,7 +478,13 @@ function render() {
 
       <h2>${t('voiceTitle')}</h2>
       <div class="card">
-        ${voice ? `
+        ${mic ? `
+          <div class="big" style="text-align:center">${mic.startedAt ? `<span style="color:var(--danger)">●</span> ${t('recRunning')} <span id="rectime" style="font-variant-numeric:tabular-nums">${recordedTime()}</span>` : t('recWaiting')}</div>
+          <div class="buttons" style="margin-top:14px">
+            <button id="recdrop">${t('voiceDrop')}</button>
+            <button class="primary" id="recsend" ${mic.startedAt ? '' : 'disabled'}>${t('recSend')}</button>
+          </div>`
+        : voice ? `
           <audio controls preload="metadata" src="${voice.url}" style="width:100%"></audio>
           <div class="error">${esc(voice.error)}</div>
           <div class="buttons">
@@ -388,12 +492,22 @@ function render() {
             <button class="primary" id="voicesend" ${voice.sending || voice.file.size > MAX_VOICE_BYTES ? 'disabled' : ''}>${voice.sending ? t('voiceSending') : t('voiceSend')}</button>
           </div>`
         : state.awake ? `
-          <div class="buttons">
-            <button class="primary" data-voice="record">${t('voiceRecord')}</button>
-            <button data-voice="choose">${t('voiceChoose')}</button>
-          </div>
+          ${canRecord() ? `
+            <button class="primary block" id="recstart">${t('recStart')}</button>
+            ${micError ? `<div class="error">${esc(micError)}</div>` : ''}
+            <div class="muted" style="margin:10px 0">${t('recHint')}</div>` : ''}
+          ${!canRecord() || micError ? `
+            <div class="buttons">
+              ${canRecord() ? '' : `<button class="primary" data-voice="record">${t('voiceRecord')}</button>`}
+              <button data-voice="choose">${t('voiceChoose')}</button>
+            </div>` : ''}
           <div class="muted" style="margin-top:10px">${t('voiceHint')}</div>
-          <div class="muted" style="margin-top:6px">${t('voiceVideoHint')}</div>`
+          ${canRecord() ? '' : `<div class="muted" style="margin-top:6px">${t('voiceVideoHint')}</div>`}
+          ${!window.isSecureContext && httpsPort ? `
+            <div class="row" style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px">
+              <div class="grow muted">${t('trustHint')}</div>
+              <button id="trust" style="flex:none">${t('trustOpen')}</button>
+            </div>` : ''}`
         : `<div class="muted">${t('voiceTvOff')}</div>`}
       </div>
 
@@ -524,6 +638,10 @@ function render() {
   $('#pause').onclick = () => act({ type: state.paused ? 'resume' : 'pause' });
   if ($('#off')) $('#off').onclick = async () => { if (await act({ type: 'off' })) setTimeout(refresh, 3000); };
   document.querySelectorAll('[data-voice]').forEach((b) => (b.onclick = () => $(`#voice-${b.dataset.voice}`).click()));
+  if ($('#recstart')) $('#recstart').onclick = startRecording;
+  if ($('#recdrop')) $('#recdrop').onclick = () => { stopRecording('drop'); render(); };
+  if ($('#recsend')) $('#recsend').onclick = () => { $('#recsend').disabled = true; stopRecording('send'); };
+  if ($('#trust')) $('#trust').onclick = () => { location.href = '/trust'; };
   if ($('#voicedrop')) $('#voicedrop').onclick = () => { setVoice(null); render(); };
   if ($('#voicesend')) $('#voicesend').onclick = sendVoice;
   if ($('#home')) $('#home').onclick = () => act({ type: 'home' });
