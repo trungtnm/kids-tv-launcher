@@ -108,7 +108,9 @@ cài**. Bạn cũng có thể vào thẳng `http://kidstv.local:8765/trust`.
 
 **Android** (dùng Chrome)
 
-1. Bấm **Tải chứng chỉ của TV** để lưu file `kidstv-ca.crt`.
+1. Bấm **Tải chứng chỉ của TV** để lưu file `kidstv-ca.crt`. Nếu Chrome báo không thể tải file
+   xuống một cách an toàn, chọn **Giữ lại** (Keep). Nếu máy báo phải cài trong Cài đặt, bấm
+   **Đóng**.
 2. Mở **Cài đặt** và tìm từ khóa **chứng chỉ CA**. Đường đi thường là **Bảo mật và quyền riêng
    tư → Chế độ cài đặt bảo mật khác → Mã hoá và thông tin xác thực → Cài đặt chứng chỉ → Chứng
    chỉ CA**; tên mục khác nhau đôi chút giữa các hãng.

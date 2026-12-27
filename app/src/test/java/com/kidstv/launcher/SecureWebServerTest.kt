@@ -22,6 +22,7 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.TrustManagerFactory
+import kotlin.concurrent.thread
 
 /** The phone's side of the HTTPS page: it downloads the authority over HTTP, trusts it, and checks names and dates for real. */
 class SecureWebServerTest : TvTest() {
@@ -103,6 +104,32 @@ class SecureWebServerTest : TvTest() {
         assertEquals(200, code)
         assertEquals(VoiceTimeline.Stage.PLAYING, VoiceController.stage.value)
         assertEquals(listOf(".VoiceActivity"), startedActivities())
+    }
+
+    @Test
+    fun `phones that connect and say nothing do not hold up the others`() {
+        val ca = downloadedAuthority()
+        val silent = List(3) { Socket("127.0.0.1", server.listeningSecurePort!!) }
+        try {
+            val began = System.nanoTime()
+            assertEquals(200, https(ca, "GET /api/status").first)
+            val ms = (System.nanoTime() - began) / 1_000_000
+            assertTrue("took $ms ms", ms < 3_000)
+        } finally {
+            silent.forEach { it.close() }
+        }
+    }
+
+    @Test
+    fun `accepting a connection leaves the handshake to the thread that reads from it`() {
+        val asked = mutableListOf<String>()
+        val tls = object : Socket() {
+            override fun getInputStream() = "hi".byteInputStream().also { asked += Thread.currentThread().name }
+        }
+        val input = HandshakeOnReadSocket(tls).getInputStream()
+        assertEquals(emptyList<String>(), asked)
+        thread(name = "worker") { assertEquals('h'.code, input.read()) }.join()
+        assertEquals(listOf("worker"), asked)
     }
 
     @Test

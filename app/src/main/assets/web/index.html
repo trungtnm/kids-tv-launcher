@@ -242,10 +242,12 @@ function logout() {
 }
 
 async function canReach(url) {
+  const timeout = new AbortController(); // AbortSignal.timeout is missing on iOS 15
+  const clock = setTimeout(() => timeout.abort(), 2500);
   try {
-    await fetch(`${url}/api/status`, { mode: 'no-cors', signal: AbortSignal.timeout(2500) });
+    await fetch(`${url}/api/status`, { mode: 'no-cors', signal: timeout.signal });
     return true;
-  } catch (e) { return false; }
+  } catch (e) { return false; } finally { clearTimeout(clock); }
 }
 
 // Finds a better address for the box that this phone can use, or null. HTTPS works once the phone trusts
@@ -257,7 +259,7 @@ async function betterAddress(status, signedIn) {
   const byIp = /^[0-9.]+$/.test(here);
   if (!status.host || (!byIp && here !== status.host)) return null;
   const urls = [];
-  if (status.httpsPort && !(secure && !byIp)) urls.push(`https://${status.host}:${status.httpsPort}`);
+  if (status.httpsPort && !(secure && (!byIp || signedIn))) urls.push(`https://${status.host}:${status.httpsPort}`);
   if (status.httpsPort && byIp && !secure) urls.push(`https://${here}:${status.httpsPort}`);
   // The sign-in belongs to one address, so a signed-in parent is only moved for the gain of HTTPS.
   if (byIp && !secure && !signedIn) urls.push(`http://${status.host}:${location.port}`);
@@ -375,9 +377,14 @@ function release(recording) {
 // What happens to the recording: 'send' it now, 'keep' it to listen to first, or 'drop' it.
 function stopRecording(then) {
   if (!mic) return;
-  mic.then = then;
-  if (mic.recorder && mic.recorder.state !== 'inactive') mic.recorder.stop();
-  else if (then === 'drop') { release(mic); mic = null; }
+  if (!mic.recorder) { // still waiting for the microphone
+    if (then === 'drop') { release(mic); mic = null; }
+    return;
+  }
+  // The first decision counts while the recorder is finishing, except that a recording can always be dropped.
+  const running = mic.recorder.state !== 'inactive';
+  if (running || then === 'drop') mic.then = then;
+  if (running) mic.recorder.stop();
 }
 
 // Also runs when the phone ends the recording by itself, for example for a call; the message is then kept, not sent.
@@ -408,8 +415,9 @@ function start() {
   refresh();
   getStatus().then(async (status) => {
     const better = await betterAddress(status, true);
-    if (better && !dirty && !voice && !mic) location.replace(better);
-    else if (state && !dirty && !typing()) render(); // the recording card depends on the HTTPS port
+    if (!token || dirty || voice || mic || typing()) return;
+    if (better) location.replace(better);
+    else if (state) render(); // the recording card depends on the HTTPS port
   });
   const typing = () => document.activeElement && document.activeElement.tagName === 'INPUT';
   timer = setInterval(() => { if (!document.hidden && !dirty && !voice && !mic && !typing()) refresh(); }, 10000);
@@ -502,13 +510,13 @@ function render() {
               <button data-voice="choose">${t('voiceChoose')}</button>
             </div>` : ''}
           <div class="muted" style="margin-top:10px">${t('voiceHint')}</div>
-          ${canRecord() ? '' : `<div class="muted" style="margin-top:6px">${t('voiceVideoHint')}</div>`}
-          ${!window.isSecureContext && httpsPort ? `
-            <div class="row" style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px">
-              <div class="grow muted">${t('trustHint')}</div>
-              <button id="trust" style="flex:none">${t('trustOpen')}</button>
-            </div>` : ''}`
+          ${canRecord() ? '' : `<div class="muted" style="margin-top:6px">${t('voiceVideoHint')}</div>`}`
         : `<div class="muted">${t('voiceTvOff')}</div>`}
+        ${!window.isSecureContext && httpsPort && !voice ? `
+          <div class="row" style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px">
+            <div class="grow muted">${t('trustHint')}</div>
+            <button id="trust" style="flex:none">${t('trustOpen')}</button>
+          </div>` : ''}
       </div>
 
       <h2>${t('appsOnTv')}</h2>

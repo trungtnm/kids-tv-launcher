@@ -109,7 +109,9 @@ how**. You can also go straight to `http://kidstv.local:8765/trust`.
 
 **Android** (use Chrome)
 
-1. Tap **Download the TV's certificate** to save the file `kidstv-ca.crt`.
+1. Tap **Download the TV's certificate** to save the file `kidstv-ca.crt`. If Chrome says the
+   file can't be downloaded securely, choose **Keep**. If the phone says it must be installed in
+   Settings, tap **Close**.
 2. Open **Settings** and search for **CA certificate**. The path is usually **Security &
    privacy → More security settings → Encryption & credentials → Install a certificate → CA
    certificate**; names differ a little between brands.

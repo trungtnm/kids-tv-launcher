@@ -42,7 +42,7 @@ class TlsIdentityTest : TvTest() {
         Store.clock = { now }
     }
 
-    private fun identity() = TlsIdentity(file) { ip }
+    private fun identity() = TlsIdentity(file, notBefore = 0) { ip }
 
     private fun X509Certificate.names() = subjectAlternativeNames.map { it[1] as String }
 
@@ -102,12 +102,13 @@ class TlsIdentityTest : TvTest() {
     }
 
     @Test
-    fun `a box that starts with its clock at 1970 still gets a usable certificate`() {
+    fun `a box whose clock is behind still shows a certificate that phones accept`() {
+        val real = now
+        val installed = real - TimeUnit.DAYS.toMillis(300)
         now = 0
-        val tv = identity()
-        val chain = tv.serverChain()
-        now = 1_800_000_000_000
-        validate(tv.serverChain()[0], chain[1])
+        val chain = TlsIdentity(file, notBefore = installed) { ip }.serverChain()
+        now = real
+        validate(chain[0], chain[1])
     }
 
     @Test

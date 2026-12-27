@@ -42,14 +42,17 @@ import javax.net.ssl.X509ExtendedKeyManager
  * and keeps it in [file]; parents install its public certificate on their phones. The server
  * certificate signed by it lives in memory only and is replaced whenever the box's address changes
  * or the certificate nears its end, which phones do not notice.
+ *
+ * Many boxes have no battery behind their clock and start in the past until they reach a time server.
+ * [notBefore] is a moment known to have passed, so that phones accept the certificate in the meantime.
  */
-class TlsIdentity(private val file: File, private val address: () -> String?) {
+class TlsIdentity(private val file: File, private val notBefore: Long, private val address: () -> String?) {
     companion object {
         private const val TAG = "KidsTV"
         private const val ALIAS = "tv"
         private const val SIGNATURE = "SHA256withECDSA"
 
-        // Fixed dates, because a box without a battery-backed clock may create the authority while it believes it is 1970.
+        // Fixed dates, so that a clock that is wrong when the authority is made does no lasting harm.
         // Phones accept a long-lived authority that their owner installed; only server certificates have a maximum age.
         private val CA_FROM = Date(1_767_225_600_000) // 2026-01-01
         private val CA_UNTIL = Date(2_524_607_999_000) // 2049-12-31
@@ -80,7 +83,7 @@ class TlsIdentity(private val file: File, private val address: () -> String?) {
     /** The certificate to show now, followed by the authority that signed it. */
     @Synchronized
     fun serverChain(): Array<X509Certificate> {
-        val now = maxOf(Store.clock(), CA_FROM.time + CLOCK_SKEW_MS)
+        val now = maxOf(Store.clock(), notBefore, CA_FROM.time + CLOCK_SKEW_MS)
         val ip = address()
         val current = leaf?.takeIf {
             it.address == ip && now >= it.cert.notBefore.time && now < it.cert.notAfter.time - LEAF_RENEW_MS

@@ -9,9 +9,36 @@ import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 import java.io.OutputStream
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
 import java.util.concurrent.ConcurrentHashMap
-import javax.net.ssl.SSLServerSocket
+import javax.net.ssl.SSLSocket
+
+/**
+ * An accepted TLS connection that shakes hands only when it is first read. Android 12 does it as soon as
+ * the input stream is asked for, which NanoHTTPD does on the one thread that accepts connections:
+ * a phone that connects and falls silent would keep every other phone waiting.
+ */
+internal class HandshakeOnReadSocket(private val tls: Socket) : Socket() {
+    private val input = object : InputStream() {
+        private val source by lazy { tls.getInputStream() }
+
+        override fun read(): Int = source.read()
+        override fun read(b: ByteArray, off: Int, len: Int): Int = source.read(b, off, len)
+        override fun available(): Int = source.available()
+        override fun close() = tls.close()
+    }
+
+    override fun getInputStream(): InputStream = input
+    override fun getOutputStream(): OutputStream = tls.getOutputStream()
+    override fun getInetAddress(): InetAddress? = tls.inetAddress
+    override fun setSoTimeout(timeout: Int) = tls.setSoTimeout(timeout)
+    override fun isClosed(): Boolean = tls.isClosed
+    override fun close() = tls.close()
+}
 
 /**
  * Parent web admin, served on the home network. Every API call except login needs a token.
@@ -44,22 +71,33 @@ class WebServer(
     }
 
     private val iconCache = ConcurrentHashMap<String, ByteArray>()
-    private val identity = TlsIdentity(File(ctx.filesDir, "https-ca.json"), address)
+    private val identity = TlsIdentity(
+        File(ctx.filesDir, "https-ca.json"),
+        notBefore = ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime,
+        address,
+    )
     @Volatile private var secure: SecureListener? = null
 
     /** The HTTPS port, or null while HTTPS is not available. */
     val listeningSecurePort: Int? get() = secure?.takeIf { it.wasStarted() }?.listeningPort
 
     private inner class SecureListener : NanoHTTPD(securePort) {
+        private val sockets = identity.sslContext().socketFactory
+
         init {
-            val sockets = identity.sslContext().serverSocketFactory
             setServerSocketFactory {
-                (sockets.createServerSocket() as SSLServerSocket).apply {
-                    // Android 9 has no TLS 1.3, and its defaults still include versions that browsers have dropped.
-                    enabledProtocols = supportedProtocols.filter { it == "TLSv1.2" || it == "TLSv1.3" }.toTypedArray()
+                object : ServerSocket() {
+                    override fun accept(): Socket = HandshakeOnReadSocket(secure(super.accept()))
                 }
             }
         }
+
+        private fun secure(phone: Socket): SSLSocket =
+            (sockets.createSocket(phone, phone.inetAddress.hostAddress, phone.port, true) as SSLSocket).apply {
+                useClientMode = false
+                // Android 9 has no TLS 1.3, and its defaults still include versions that browsers have dropped.
+                enabledProtocols = supportedProtocols.filter { it == "TLSv1.2" || it == "TLSv1.3" }.toTypedArray()
+            }
 
         override fun serve(session: IHTTPSession): Response = this@WebServer.serve(session)
     }
