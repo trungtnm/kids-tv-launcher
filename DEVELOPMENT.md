@@ -19,9 +19,11 @@ no backend. minSdk 28, targetSdk 34.
 | Guard service | `GuardService.kt` | Accessibility service: watches the foreground app, blocks, counts time, sleep timer, wake |
 | Policy | `Store.kt` | Profiles, PIN, login tokens, viewing time, language, the `decide()` function |
 | App list | `Apps.kt` | Lists and launches apps, loads banners and icons |
-| Web server | `WebServer.kt` | NanoHTTPD on port 8765, JSON API, serves the admin page |
+| Web server | `WebServer.kt` | NanoHTTPD on port 8765 (HTTP) and 8766 (HTTPS), JSON API, serves the admin page |
+| Certificates | `TlsIdentity.kt` | The box's own certificate authority and the server certificate for HTTPS |
 | Local name | `Mdns.kt` | Answers mDNS queries for `kidstv.local` with the box's LAN address |
 | Admin page | `assets/web/index.html` | One HTML file with plain JavaScript and no build step |
+| Certificate setup page | `assets/web/trust.html` | Steps for installing the box's certificate on a phone, served at `/trust` |
 
 The Kotlin files live in `app/src/main/java/com/kidstv/launcher/`.
 
@@ -67,9 +69,39 @@ next starts.
 While a message is on the TV, `GuardService` puts `VoiceActivity` back in front of anything
 that covers it, including the home screen. The recording is deleted once it has been played.
 
-The page is plain HTTP, where browsers block `getUserMedia`, so it records through a file
-input. iOS may offer only its video recorder there, so any file with a sound track is
-accepted and only the sound is played.
+Over HTTPS the page records from the microphone with `getUserMedia` and `MediaRecorder`: one
+tap starts, the next one sends. A recording that reaches the time limit, or that the phone
+ends by itself, is kept for the parent to listen to and is not sent. Chrome produces WebM with
+Opus, older iPhones MP4 with AAC.
+
+Browsers block `getUserMedia` on plain HTTP, so there the page records through a file input.
+iOS may offer only its video recorder for it, so any file with a sound track is accepted and
+only the sound is played.
+
+### HTTPS
+
+The same server answers on two ports: HTTP on 8765 and HTTPS on 8766. No public authority
+issues certificates for `kidstv.local` or a home IP address, so the box is its own authority
+(`TlsIdentity.kt`):
+
+- The authority is created once, on first use, and kept in `files/https-ca.json`. Its private
+  key never leaves the box; `/kidstv-ca.crt` serves only the certificate. Losing the file means
+  every phone has to install the new certificate.
+- Critical name constraints limit it to `kidstv.local` and the private IPv4 ranges, so a stolen
+  key cannot be used against a phone on any Internet site.
+- The server certificate covers `kidstv.local` and the current LAN address. It exists only in
+  memory. The key manager checks it at every TLS handshake and replaces it when the address
+  changes or less than 30 days are left. Phones do not notice, because they trust the authority.
+- It lasts 397 days. Apple refuses more than
+  [825 days](https://support.apple.com/103769), and requires the name in the subject
+  alternative name and the server authentication key usage.
+
+HTTP is not redirected by the server, which cannot know whether a phone has the certificate:
+a phone without it would land on a warning page. Instead the page probes the HTTPS address and
+moves there only when the browser accepts it, so old bookmarks keep working on every phone.
+On HTTP the voice message card links to `/trust`. For the same reason HTTPS has its own port:
+browsers may try `https://` first for a typed address, and must then fall back to HTTP without
+a warning. Do not send `Strict-Transport-Security`; it would apply to port 8765 as well.
 
 ### Storage
 
@@ -114,9 +146,11 @@ changes.
 - Queries from a source port other than 5353 get a plain unicast DNS reply, which is
   what Android 12+ phones expect from their system resolver.
 - The QR code on the TV still encodes the IP address, because that works on every
-  phone. The login page then probes `http://kidstv.local:8765` (the `host` field of
-  `/api/status`) and, if the phone can reach it, moves there before signing in, so the
-  saved bookmark and the login token belong to the stable name.
+  phone. The login page then probes `https://kidstv.local:8766`, HTTPS on the same IP address
+  and `http://kidstv.local:8765`, in that order (`host` and `httpsPort` of `/api/status`), and
+  moves to the first one the phone can reach before signing in, so the saved bookmark and the
+  login token belong to the stable name. A parent who is already signed in is only moved to
+  HTTPS, where they sign in once more.
 
 To test from a Mac: `dns-sd -G v4v6 kidstv.local`.
 
@@ -142,7 +176,7 @@ echo "sdk.dir=/opt/homebrew/share/android-commandlinetools" > local.properties
 ./gradlew assembleRelease
 ```
 
-The result is `app/build/outputs/apk/release/app-release.apk` (about 1.7 MB, R8 enabled).
+The result is `app/build/outputs/apk/release/app-release.apk` (about 2 MB, R8 enabled).
 
 The release build is signed with the build machine's debug key. That is enough for
 sideloading onto a device at home, but every update must be signed with the same
@@ -292,7 +326,7 @@ UTF‑8 JSON.
 
 | Method | Path | Content |
 |---|---|---|
-| GET | `/api/status` | `hasPin`, `lockoutSec`, `lang`, `host` (the mDNS name) |
+| GET | `/api/status` | `hasPin`, `lockoutSec`, `lang`, `host` (the mDNS name), `httpsPort` (0 when HTTPS is off) |
 | POST | `/api/login` | `{"pin": "..."}`, returns `token` |
 | GET | `/api/state` | Profiles, lock state, running app, viewing time, app list, `lang` |
 | POST | `/api/policy` | Saves `profiles` and `switchLocked`, returns the state |
@@ -318,6 +352,9 @@ UTF‑8 JSON.
 
 The `voice` field of the state is `playing`, `waiting` or `can_resume` while a message is on
 the TV, and empty otherwise.
+
+Two more addresses need no token: `/trust`, the certificate setup page, and `/kidstv-ca.crt`,
+the box's authority certificate.
 
 Errors come back as `{"error": "..."}` with status 400, 401 (bad token; the page signs
 out), 403 (wrong current PIN when changing it), 404 or 413 (recording too large). Five wrong PINs lock PIN entry
@@ -354,8 +391,10 @@ when changing the code.
 
 ## Known limits
 
-- The admin page uses unencrypted HTTP; the PIN and token travel in the clear on the
-  local network.
+- On a phone without the box's certificate the admin page uses unencrypted HTTP; the PIN and
+  token then travel in the clear on the local network. The certificate itself is also downloaded
+  over HTTP, so install it on a network you trust.
+- Firefox on Android does not use certificates installed by the user, so it stays on HTTP.
 - Login tokens do not expire; they are revoked only when the PIN changes.
 - The app does not filter content inside individual apps.
 - `kidstv.local` does not resolve on phones older than Android 12; those need the QR
