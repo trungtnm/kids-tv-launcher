@@ -59,10 +59,10 @@ therefore stays paused after it is switched back on, until a parent resumes it.
 4. The button closes the screen, which reveals the app underneath, and gives back the extra
    time that passed. Quota is not affected because the launcher itself is in front.
 
-`VoiceVolume` raises the media volume to 80% of the maximum just before the recording starts
-and puts the old level and mute state back when it ends or is cut short. A volume that is
-already higher is left alone. The old level is kept on disk, so a message cut short by a
-crash or a power cut is undone when the guard service next starts.
+`VoiceVolume` raises the media volume to the maximum just before the recording starts and
+puts the old level and mute state back when it ends or is cut short. The old level is kept
+on disk, so a message cut short by a crash or a power cut is undone when the guard service
+next starts.
 
 While a message is on the TV, `GuardService` puts `VoiceActivity` back in front of anything
 that covers it, including the home screen. The recording is deleted once it has been played.

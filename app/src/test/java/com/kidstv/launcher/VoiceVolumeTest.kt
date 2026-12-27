@@ -44,42 +44,43 @@ class VoiceVolumeTest {
     private fun setLevel(level: Int) = audio.setStreamVolume(STREAM_MUSIC, level, 0)
 
     @Test
-    fun `a quiet TV is raised to four fifths and put back`() {
-        setLevel(4)
-        volume.raise()
-        assertEquals(12, level)
-        volume.restore()
-        assertEquals(4, level)
+    fun `any lower volume is raised to the maximum and put back`() {
+        for (before in listOf(4, 12, 14)) {
+            setLevel(before)
+            volume.raise()
+            assertEquals(15, level)
+            volume.restore()
+            assertEquals(before, level)
+        }
     }
 
     @Test
-    fun `a TV that is already loud is never lowered`() {
-        for (loud in 12..15) {
-            setLevel(loud)
-            volume.raise()
-            assertEquals(loud, level)
-            volume.restore()
-            assertEquals(loud, level)
-        }
+    fun `a TV already at the maximum is left alone`() {
+        setLevel(15)
+        volume.raise()
+        assertEquals(15, level)
+        setLevel(9)
+        volume.restore()
+        assertEquals("nothing was raised, so nothing is put back", 9, level)
     }
 
     @Test
     fun `a TV turned down to zero goes back to zero`() {
         setLevel(0)
         volume.raise()
-        assertEquals(12, level)
+        assertEquals(15, level)
         volume.restore()
         assertEquals(0, level)
     }
 
     @Test
     fun `a muted TV speaks the message and is muted again at its old level`() {
-        for (before in listOf(6, 14)) {
+        for (before in listOf(6, 15)) {
             setLevel(before)
             audio.adjustStreamVolume(STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0)
             volume.raise()
             assertFalse(audio.isStreamMute(STREAM_MUSIC))
-            assertEquals(maxOf(before, 12), level)
+            assertEquals(15, level)
             volume.restore()
             assertTrue(audio.isStreamMute(STREAM_MUSIC))
             audio.adjustStreamVolume(STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0)
