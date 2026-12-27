@@ -92,6 +92,7 @@ issues certificates for `kidstv.local` or a home IP address, so the box is its o
 - The server certificate covers `kidstv.local` and the current LAN address. It exists only in
   memory. The key manager checks it at every TLS handshake and replaces it when the address
   changes or less than 30 days are left. Phones do not notice, because they trust the authority.
+  A box that starts with its clock in the past uses the time the app was last updated instead.
 - It lasts 397 days. Apple refuses more than
   [825 days](https://support.apple.com/103769), and requires the name in the subject
   alternative name and the server authentication key usage.
