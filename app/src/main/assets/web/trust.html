@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0c12">
+<title>Kids TV</title>
+<style>
+  :root {
+    --bg: #f2f2f7; --card: #ffffff; --text: #1c1c1e; --muted: #6e6e73; --line: #e5e5ea;
+    --accent: #0a84ff; --danger: #ff3b30; --field: #f2f2f7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #000000; --card: #1c1c1e; --text: #f5f5f7; --muted: #98989f; --line: #2c2c2e; --field: #2c2c2e; }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Roboto, sans-serif;
+    padding: env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 32px);
+  }
+  main { max-width: 560px; margin: 0 auto; }
+  h1 { font-size: 28px; line-height: 1.2; margin: 20px 0 12px; letter-spacing: -0.4px; }
+  p { margin: 0 0 12px; }
+  .card { background: var(--card); border-radius: 16px; padding: 16px; margin-bottom: 12px; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .warn { color: var(--danger); font-weight: 600; }
+  .seg { display: flex; background: var(--line); border-radius: 12px; padding: 3px; margin-bottom: 12px; }
+  .seg button { flex: 1; background: none; border-radius: 10px; }
+  .seg button.on { background: var(--card); }
+  button, .button {
+    display: block; width: 100%; font: inherit; font-weight: 600; border: 0; border-radius: 12px; padding: 12px 16px;
+    min-height: 44px; background: var(--field); color: var(--text); text-align: center; text-decoration: none; cursor: pointer;
+  }
+  .primary { background: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; }
+  ol { margin: 0; padding-left: 24px; }
+  li { padding: 6px 0; }
+  li .button { margin: 10px 0 4px; }
+  .result { min-height: 22px; margin-top: 10px; font-size: 14px; }
+  a.back { color: var(--accent); }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const $ = (sel) => document.querySelector(sel);
+const CA = '/kidstv-ca.crt';
+// Every text on this page as [Vietnamese, English]. Steps are HTML and contain no outside input.
+const TEXT = {
+  title: ['Cho phép ghi âm thẳng từ điện thoại', 'Record straight from your phone'],
+  intro: ['Trình duyệt chỉ cho dùng micro khi điện thoại tin kết nối đến TV. Bạn cài chứng chỉ của TV một lần trên mỗi điện thoại, mất khoảng 2 phút.', 'Browsers only allow the microphone when the phone trusts the connection to the TV. Install the TV\'s certificate once on each phone; it takes about 2 minutes.'],
+  download: ['Tải chứng chỉ của TV', 'Download the TV\'s certificate'],
+  check: ['Kiểm tra và mở trang quản lý', 'Check and open the admin page'],
+  checking: ['Đang kiểm tra…', 'Checking…'],
+  notYet: ['Điện thoại chưa tin chứng chỉ của TV. Hãy xem lại từng bước ở trên rồi bấm kiểm tra lần nữa.', 'The phone does not trust the TV\'s certificate yet. Go through the steps above, then check again.'],
+  off: ['TV chưa mở được kết nối bảo mật. Hãy khởi động lại TV rồi tải lại trang này.', 'The TV could not open its secure connection. Restart the TV, then reload this page.'],
+  done: ['Điện thoại này đã tin chứng chỉ của TV. Bạn không cần làm gì thêm.', 'This phone already trusts the TV\'s certificate. Nothing more to do.'],
+  safari: ['Trên iPhone, bước tải chứng chỉ chỉ chạy trong Safari. Hãy mở Safari và vào địa chỉ này:', 'On iPhone the certificate can only be downloaded in Safari. Open Safari and go to this address:'],
+  safety: ['Chứng chỉ này do chính TV tạo ra và chỉ có hiệu lực cho TV trong mạng nhà bạn, không dùng được cho trang web nào trên Internet. Muốn bỏ, bạn gỡ nó trong phần Cài đặt của điện thoại.', 'The TV made this certificate itself. It is limited to the TV on your home network and cannot be used for any website on the Internet. To undo this, remove it in the phone\'s settings.'],
+  back: ['Quay lại trang quản lý', 'Back to the admin page'],
+};
+const STEPS = {
+  iphone: [
+    ['{download}Bấm nút trên, rồi chọn <b>Cho phép</b> khi Safari hỏi.', '{download}Tap the button, then <b>Allow</b> when Safari asks.'],
+    ['Mở ứng dụng <b>Cài đặt</b>, bấm <b>Đã tải về hồ sơ</b> ở gần đầu trang, rồi bấm <b>Cài đặt</b> và nhập mật mã iPhone. Nếu không thấy, vào <b>Cài đặt chung → Quản lý VPN &amp; thiết bị</b>.', 'Open the <b>Settings</b> app, tap <b>Profile Downloaded</b> near the top, then <b>Install</b> and enter the iPhone passcode. If it is not there, go to <b>General → VPN &amp; Device Management</b>.'],
+    ['Vẫn trong Cài đặt, vào <b>Cài đặt chung → Giới thiệu</b>, kéo xuống cuối, bấm <b>Cài đặt tin cậy chứng nhận</b> (Certificate Trust Settings).', 'Still in Settings, go to <b>General → About</b>, scroll to the bottom and tap <b>Certificate Trust Settings</b>.'],
+    ['Bật công tắc cạnh tên <b>Kids TV</b>, rồi bấm <b>Tiếp tục</b>. Thiếu bước này thì iPhone vẫn chưa tin TV.', 'Turn on the switch next to <b>Kids TV</b>, then tap <b>Continue</b>. Without this step the iPhone still does not trust the TV.'],
+  ],
+  android: [
+    ['{download}Bấm nút trên để lưu file <b>kidstv-ca.crt</b>. Nếu Chrome báo không thể tải file xuống một cách an toàn, chọn <b>Giữ lại</b> (Keep). Nếu máy báo phải cài trong Cài đặt, bấm <b>Đóng</b> rồi làm bước tiếp theo.', '{download}Tap the button to save the file <b>kidstv-ca.crt</b>. If Chrome says the file can’t be downloaded securely, choose <b>Keep</b>. If the phone says it must be installed in Settings, tap <b>Close</b> and go on.'],
+    ['Mở <b>Cài đặt</b>, tìm từ khóa <b>chứng chỉ CA</b>. Đường đi thường là <b>Bảo mật và quyền riêng tư → Chế độ cài đặt bảo mật khác → Mã hoá và thông tin xác thực → Cài đặt chứng chỉ → Chứng chỉ CA</b>. Trên Samsung là <b>Cài đặt từ bộ nhớ của điện thoại → Chứng chỉ CA</b>.', 'Open <b>Settings</b> and search for <b>CA certificate</b>. The path is usually <b>Security &amp; privacy → More security settings → Encryption &amp; credentials → Install a certificate → CA certificate</b>. On Samsung it is <b>Install from phone storage → CA certificate</b>.'],
+    ['Bấm <b>Vẫn cài đặt</b>, nhập mã khóa màn hình nếu được hỏi, rồi chọn file <b>kidstv-ca.crt</b> trong mục Tải xuống.', 'Tap <b>Install anyway</b>, enter your screen lock if asked, then pick <b>kidstv-ca.crt</b> in Downloads.'],
+    ['Android có thể hiện thông báo “Mạng có thể bị giám sát”. Đó là thông báo chung cho mọi chứng chỉ tự cài.', 'Android may show “Network may be monitored”. It says this for every certificate you install yourself.'],
+  ],
+};
+let lang = 'vi';
+let status = {};
+// An iPad says it is a Mac, but a Mac has no touch screen.
+const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+let phone = isApple ? 'iphone' : 'android';
+// Safari is the only browser on an iPhone that passes a certificate on to Settings; an icon on the home screen cannot.
+const wrongBrowser = isApple && (navigator.standalone || /CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(navigator.userAgent));
+const t = (key) => TEXT[key][lang === 'en' ? 1 : 0];
+
+function render() {
+  document.documentElement.lang = lang;
+  const download = `<a class="button primary" href="${CA}">${t('download')}</a>`;
+  $('#app').innerHTML = `
+    <h1>${t('title')}</h1>
+    ${location.protocol === 'https:' ? `<div class="card">${t('done')}</div>` : !status.httpsPort ? `<div class="card warn">${t('off')}</div>` : `
+      <p>${t('intro')}</p>
+      <div class="seg">
+        ${[['iphone', 'iPhone, iPad'], ['android', 'Android']].map(([id, name]) => `<button data-phone="${id}" class="${phone === id ? 'on' : ''}">${name}</button>`).join('')}
+      </div>
+      ${wrongBrowser ? `<div class="card"><p class="warn">${t('safari')}</p><b>${location.origin}/trust</b></div>` : ''}
+      <div class="card"><ol>${STEPS[phone].map((s) => `<li>${s[lang === 'en' ? 1 : 0].replace('{download}', download)}</li>`).join('')}</ol></div>
+      <div class="card">
+        <button class="primary" id="check">${t('check')}</button>
+        <div class="result" id="result" role="status"></div>
+      </div>
+      <p class="muted">${t('safety')}</p>`}
+    <p><a class="back" href="/">${t('back')}</a></p>`;
+  document.querySelectorAll('[data-phone]').forEach((b) => (b.onclick = () => { phone = b.dataset.phone; render(); }));
+  if ($('#check')) $('#check').onclick = check;
+}
+
+async function check() {
+  $('#check').disabled = true;
+  $('#result').textContent = t('checking');
+  const names = /^[0-9.]+$/.test(location.hostname) ? [status.host, location.hostname] : [location.hostname];
+  for (const name of names) {
+    const url = `https://${name}:${status.httpsPort}`;
+    const timeout = new AbortController(); // AbortSignal.timeout is missing on iOS 15
+    const clock = setTimeout(() => timeout.abort(), 4000);
+    try {
+      await fetch(`${url}/api/status`, { mode: 'no-cors', signal: timeout.signal });
+      location.replace(url);
+      return;
+    } catch (e) { /* not trusted, or not reachable by this name */ } finally { clearTimeout(clock); }
+  }
+  $('#check').disabled = false;
+  $('#result').textContent = t('notYet');
+}
+
+(async () => {
+  status = await fetch('/api/status').then((r) => r.json()).catch(() => ({}));
+  lang = status.lang === 'en' ? 'en' : 'vi';
+  render();
+})();
+</script>
+</body>
+</html>

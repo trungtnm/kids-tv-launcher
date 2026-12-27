@@ -87,6 +87,45 @@ Lựa chọn này áp dụng cho cả màn hình TV và trang quản lý.
 - **Dùng hồ sơ trẻ em trong YouTube** nếu bé còn nhỏ. Ứng dụng này quản lý việc bé được mở
   ứng dụng nào và trong bao lâu, chứ không lọc nội dung bên trong từng ứng dụng.
 
+### Ghi âm lời nhắn thẳng bằng micro
+
+Trình duyệt chỉ cho dùng micro khi điện thoại tin kết nối đến TV. Bạn cài chứng chỉ của TV
+**một lần trên mỗi điện thoại** (khoảng 2 phút). Sau đó trang quản lý tự mở ở địa chỉ
+`https://kidstv.local:8766`, kể cả khi bạn mở từ dấu trang cũ, và không hiện trang cảnh báo.
+
+Trên điện thoại, mở tab **Điều khiển**, tìm mục "Nhắn bé bằng giọng nói" và bấm **Xem cách
+cài**. Bạn cũng có thể vào thẳng `http://kidstv.local:8765/trust`.
+
+**iPhone, iPad** (dùng Safari)
+
+1. Bấm **Tải chứng chỉ của TV**, rồi chọn **Cho phép**.
+2. Mở **Cài đặt**, bấm **Đã tải về hồ sơ** ở gần đầu trang, rồi bấm **Cài đặt** và nhập mật
+   mã iPhone. Nếu không thấy, vào **Cài đặt chung → Quản lý VPN & thiết bị**.
+3. Vào **Cài đặt chung → Giới thiệu**, kéo xuống cuối và bấm **Cài đặt tin cậy chứng nhận**
+   (Certificate Trust Settings).
+4. Bật công tắc cạnh tên **Kids TV**, rồi bấm **Tiếp tục**. Đừng bỏ qua bước này.
+5. Quay lại Safari và bấm **Kiểm tra và mở trang quản lý**.
+
+**Android** (dùng Chrome)
+
+1. Bấm **Tải chứng chỉ của TV** để lưu file `kidstv-ca.crt`. Nếu Chrome báo không thể tải file
+   xuống một cách an toàn, chọn **Giữ lại** (Keep). Nếu máy báo phải cài trong Cài đặt, bấm
+   **Đóng**.
+2. Mở **Cài đặt** và tìm từ khóa **chứng chỉ CA**. Đường đi thường là **Bảo mật và quyền riêng
+   tư → Chế độ cài đặt bảo mật khác → Mã hoá và thông tin xác thực → Cài đặt chứng chỉ → Chứng
+   chỉ CA**; tên mục khác nhau đôi chút giữa các hãng.
+3. Bấm **Vẫn cài đặt**, rồi chọn file `kidstv-ca.crt` trong mục Tải xuống.
+4. Quay lại Chrome và bấm **Kiểm tra và mở trang quản lý**.
+
+Sau đó bạn nhập mã PIN thêm một lần, vì đây là địa chỉ mới. Nếu đã thêm trang vào màn hình
+chính, hãy xóa biểu tượng cũ và thêm lại từ địa chỉ mới. Lần ghi âm đầu tiên, trình duyệt hỏi
+quyền dùng micro; hãy chọn **Cho phép**.
+
+Chứng chỉ này do chính TV tạo ra, chỉ có hiệu lực cho TV trong mạng nhà bạn và không dùng được
+cho trang web nào trên Internet. Android có thể hiện thông báo "Mạng có thể bị giám sát"; đó là
+thông báo chung cho mọi chứng chỉ tự cài. Muốn bỏ, bạn gỡ chứng chỉ trong phần Cài đặt của điện
+thoại. Điện thoại chưa cài chứng chỉ vẫn dùng như cũ ở `http://kidstv.local:8765`.
+
 ### Giữ địa chỉ trang quản lý cố định
 
 Trang quản lý có một địa chỉ không bao giờ đổi: **`http://kidstv.local:8765`**. Khi bạn
@@ -155,10 +194,12 @@ Một vài mẹo:
 - **Hẹn giờ tắt và "Tắt TV ngay":** TV đóng ứng dụng đang xem, tắt màn hình và dừng cho
   phép xem. Bé bật lại TV vẫn thấy màn hình tạm dừng, cho đến khi ba mẹ bấm "Cho xem tiếp"
   trên điện thoại hoặc mở khóa bằng mã PIN trên TV.
-- **Nhắn bằng giọng nói:** bấm "Ghi âm", nói tối đa 60 giây, nghe lại rồi bấm "Phát trên TV".
+- **Nhắn bằng giọng nói:** bấm "Bấm để ghi âm", nói tối đa 60 giây, rồi bấm "Gửi lên TV". Nếu
+  điện thoại chưa cài [chứng chỉ của TV](#ghi-âm-lời-nhắn-thẳng-bằng-micro), bấm "Ghi âm", nói,
+  nghe lại rồi bấm "Phát trên TV".
   TV tạm dừng, phát lời nhắn, và 30 giây sau hiện nút "Xem tiếp" cho bé. Sau 3 phút không ai
-  bấm thì TV tự tắt và dừng cho phép xem. Nếu điện thoại không mở được máy ghi âm (thường
-  gặp trên iPhone), bấm "Chọn file hoặc quay video" và quay một video ngắn: TV chỉ phát phần
+  bấm thì TV tự tắt và dừng cho phép xem. Nếu nút "Ghi âm" không mở được máy ghi âm
+  (thường gặp trên iPhone), hãy cài chứng chỉ, hoặc bấm "Chọn file hoặc quay video" và quay một video ngắn: TV chỉ phát phần
   tiếng.
 - **Khóa việc đổi hồ sơ:** bật "Đổi hồ sơ trên TV cần mã PIN" trong tab Quản lý để bé nhỏ
   không tự chuyển sang hồ sơ của anh chị.
@@ -194,8 +235,9 @@ Nhờ người đã cài giúp làm theo mục "Uninstall" trong
 
 ## Lưu ý về an toàn
 
-- Trang quản lý không mã hóa kết nối, nên chỉ dùng trong mạng nhà. Đừng mở cổng 8765 ra
-  Internet.
+- Trang quản lý chỉ mã hóa kết nối trên điện thoại đã cài
+  [chứng chỉ của TV](#ghi-âm-lời-nhắn-thẳng-bằng-micro), nên chỉ dùng trong mạng nhà. Đừng mở
+  cổng 8765 và 8766 ra Internet.
 
 ## Dành cho người phát triển
 

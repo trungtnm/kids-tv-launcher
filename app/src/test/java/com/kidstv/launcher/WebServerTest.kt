@@ -28,7 +28,7 @@ class WebServerTest : TvTest() {
     @Before
     fun startServer() {
         guard = startGuard()
-        server = WebServer(app, port = 0).also { it.start() }
+        server = WebServer(app, port = 0, securePort = 0).also { it.start() }
         Store.setPin("1234")
         token = Store.newToken()
         Store.currentPkg = VIDEO_APP

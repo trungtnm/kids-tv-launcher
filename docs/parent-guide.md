@@ -89,6 +89,44 @@ or "English". The choice applies to the TV screens and the admin page.
 - **Use a kids profile inside YouTube** if your child is young. This app controls which
   apps can be opened and for how long; it does not filter what is inside each app.
 
+### Record voice messages straight from the microphone
+
+Browsers only allow the microphone when the phone trusts the connection to the TV. Install the
+TV's certificate **once on each phone** (about 2 minutes). After that the admin page opens at
+`https://kidstv.local:8766` by itself, also from an old bookmark, with no warning page.
+
+On your phone, open the **Control** tab, find "Voice message to the TV" and tap **Show me
+how**. You can also go straight to `http://kidstv.local:8765/trust`.
+
+**iPhone, iPad** (use Safari)
+
+1. Tap **Download the TV's certificate**, then **Allow**.
+2. Open **Settings**, tap **Profile Downloaded** near the top, then **Install** and enter the
+   passcode. If it is not there, go to **General → VPN & Device Management**.
+3. Go to **General → About**, scroll to the bottom and tap **Certificate Trust Settings**.
+4. Turn on the switch next to **Kids TV**, then tap **Continue**. Do not skip this step.
+5. Go back to Safari and tap **Check and open the admin page**.
+
+**Android** (use Chrome)
+
+1. Tap **Download the TV's certificate** to save the file `kidstv-ca.crt`. If Chrome says the
+   file can't be downloaded securely, choose **Keep**. If the phone says it must be installed in
+   Settings, tap **Close**.
+2. Open **Settings** and search for **CA certificate**. The path is usually **Security &
+   privacy → More security settings → Encryption & credentials → Install a certificate → CA
+   certificate**; names differ a little between brands.
+3. Tap **Install anyway**, then pick `kidstv-ca.crt` in Downloads.
+4. Go back to Chrome and tap **Check and open the admin page**.
+
+Then enter the PIN once more, because this is a new address. If you had the page on your home
+screen, delete the old icon and add it again from the new address. The first time you record,
+the browser asks for the microphone; choose **Allow**.
+
+The TV made this certificate itself. It is limited to the TV on your home network and cannot be
+used for any website on the Internet. Android may show "Network may be monitored"; it says this
+for every certificate you install yourself. To undo this, remove the certificate in the phone's
+settings. Phones without the certificate keep working as before, at `http://kidstv.local:8765`.
+
 ### Keep the admin page address fixed
 
 The admin page has an address that never changes: **`http://kidstv.local:8765`**. When
@@ -161,11 +199,12 @@ A few tips:
 - **Sleep timer and "Turn TV off now":** the TV closes the running app, turns the screen
   off and stops viewing. A child who turns it back on sees the paused screen until you tap
   "Resume" on your phone or unlock it with the PIN on the TV.
-- **Voice message:** tap "Record", speak for up to 60 seconds, listen to it, then tap
-  "Play on the TV". The TV pauses, turns the volume up for the message and back again
+- **Voice message:** tap "Tap to record", speak for up to 60 seconds, then tap "Send to the
+  TV". Without the [TV's certificate](#record-voice-messages-straight-from-the-microphone) on
+  your phone, tap "Record" instead, listen to it, then tap "Play on the TV". The TV pauses, turns the volume up for the message and back again
   afterwards, then shows the child a "Keep watching" button 30 seconds later. If nobody
-  presses it within 3 minutes, the TV turns off and viewing stops. If your phone does
-  not open a recorder (common on iPhone), tap "Choose a file or take a video" and take a
+  presses it within 3 minutes, the TV turns off and viewing stops. If "Record" does
+  not open a recorder (common on iPhone), install the certificate, or tap "Choose a file or take a video" and take a
   short video: the TV plays only its sound.
 - **Lock profile switching:** turn on "Switching profiles on the TV needs the PIN" in
   the Manage tab so a younger child cannot move to an older sibling's profile.
@@ -202,8 +241,9 @@ screen.
 
 ## Safety notes
 
-- The admin page does not encrypt its connection, so use it only on your home network.
-  Do not expose port 8765 to the Internet.
+- The admin page only encrypts its connection on phones that have the
+  [TV's certificate](#record-voice-messages-straight-from-the-microphone), so use it only on
+  your home network. Do not expose ports 8765 and 8766 to the Internet.
 
 ## For developers
 
