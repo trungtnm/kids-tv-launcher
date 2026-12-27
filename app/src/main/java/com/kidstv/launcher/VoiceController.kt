@@ -63,6 +63,9 @@ class VoiceController(
         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
         .build()
 
+    // Undoes what a message cut short by a crash or a power cut has left behind.
+    private val volume = VoiceVolume(ctx, audio).also { it.restore() }
+
     private var timeline: VoiceTimeline? = null
     private var interrupted: Interrupted? = null
     private var player: MediaPlayer? = null
@@ -102,10 +105,17 @@ class VoiceController(
         stage.value = VoiceTimeline.Stage.PLAYING
         show()
         file = message
-        val finished = { current.finish(SystemClock.elapsedRealtime()) }
+        val finished = {
+            current.finish(SystemClock.elapsedRealtime())
+            volume.restore()
+        }
         player = MediaPlayer().apply {
             setAudioAttributes(attributes)
-            setOnPreparedListener { it.start() }
+            setOnPreparedListener {
+                // Not earlier: the interrupted app needs a moment to fall silent.
+                volume.raise()
+                it.start()
+            }
             setOnCompletionListener { finished() }
             setOnErrorListener { _, what, extra ->
                 Log.w(TAG, "voice playback failed: $what/$extra")
@@ -185,6 +195,7 @@ class VoiceController(
     private fun stopPlayer() {
         player?.release()
         player = null
+        volume.restore()
         file?.delete()
         file = null
     }

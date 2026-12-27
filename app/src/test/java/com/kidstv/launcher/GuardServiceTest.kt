@@ -6,6 +6,7 @@ import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
+import android.media.MediaPlayer
 import android.os.PowerManager
 import android.view.accessibility.AccessibilityEvent
 import com.kidstv.launcher.VoiceTimeline.Stage
@@ -18,6 +19,9 @@ import org.junit.Before
 import org.junit.Test
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowLooper
+import org.robolectric.shadows.ShadowMediaPlayer
+import org.robolectric.shadows.util.DataSource
+import java.io.IOException
 
 class GuardServiceTest : TvTest() {
     private lateinit var guard: GuardService
@@ -213,5 +217,117 @@ class GuardServiceTest : TvTest() {
         assertEquals(S.WEB_VOICE_BUSY, guard.voiceObstacle())
         shadowOf(app.getSystemService(Context.POWER_SERVICE) as PowerManager).turnScreenOn(false)
         assertEquals(S.WEB_VOICE_TV_OFF, guard.voiceObstacle())
+    }
+
+    // ---- Volume during a message ------------------------------------------
+
+    private var volume
+        get() = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        set(level) = audio.setStreamVolume(AudioManager.STREAM_MUSIC, level, 0)
+
+    private fun playLoudMessage() {
+        volume = 4
+        playMessage()
+        assertEquals(12, volume)
+    }
+
+    @Test
+    fun `a message is loud and the volume goes back as soon as it ends`() {
+        playLoudMessage()
+        passSeconds(RECORDING_MS / 1000 - 1)
+        assertEquals(12, volume)
+        passSeconds(2)
+        assertEquals(Stage.WAITING, VoiceController.stage.value)
+        assertEquals(4, volume)
+    }
+
+    @Test
+    fun `a volume changed after the message is kept when the child continues`() {
+        playLoudMessage()
+        passSeconds(RECORDING_MS / 1000 + 31)
+        volume = 7
+        guard.resumeAfterVoice()
+        passSeconds(5)
+        assertEquals(7, volume)
+    }
+
+    @Test
+    fun `pressing Home during a message keeps it loud until it ends`() {
+        playLoudMessage()
+        inFront("com.example.home")
+        assertEquals(12, volume)
+        passSeconds(RECORDING_MS / 1000 + 1)
+        assertEquals(4, volume)
+    }
+
+    @Test
+    fun `every way of cutting a message short puts the volume back`() {
+        val exits = mapOf<String, () -> Unit>(
+            "a parent goes home" to { guard.goHome() },
+            "a parent opens an app" to { guard.open(VIDEO_APP) },
+            "a parent opens a video" to { guard.openYoutubeVideo("dQw4w9WgXcQ") },
+            "a parent closes the app" to { guard.closeFront() },
+            "a parent turns the TV off" to { guard.powerOff() },
+            "the TV is switched off" to { app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF)) },
+        )
+        for ((name, exit) in exits) {
+            playLoudMessage()
+            exit()
+            ShadowLooper.idleMainLooper()
+            assertNull(name, VoiceController.stage.value)
+            assertEquals(name, 4, volume)
+        }
+    }
+
+    @Test
+    fun `a playback error puts the volume back`() {
+        val file = recording()
+        ShadowMediaPlayer.addException(DataSource.toDataSource(file.path), IOException("unreadable"))
+        volume = 4
+        guard.playVoice(file)
+        ShadowLooper.idleMainLooper()
+        assertEquals(4, volume)
+
+        var player: MediaPlayer? = null
+        ShadowMediaPlayer.setCreateListener { created, _ -> player = created }
+        playLoudMessage()
+        shadowOf(player).invokeErrorListener(MediaPlayer.MEDIA_ERROR_UNKNOWN, 0)
+        assertEquals(4, volume)
+    }
+
+    @Test
+    fun `stopping the guard during a message puts the volume back`() {
+        playLoudMessage()
+        guard.onDestroy()
+        assertEquals(4, volume)
+    }
+
+    @Test
+    fun `a refused second message leaves the saved volume alone`() {
+        playLoudMessage()
+        assertEquals(S.WEB_VOICE_BUSY, guard.voiceObstacle())
+        assertEquals(12, volume)
+        passSeconds(RECORDING_MS / 1000 + 1)
+        assertEquals(4, volume)
+    }
+
+    @Test
+    fun `a second message after the first goes back to the same volume`() {
+        playLoudMessage()
+        passSeconds(RECORDING_MS / 1000 + 5)
+        playMessage()
+        assertEquals(12, volume)
+        passSeconds(RECORDING_MS / 1000 + 1)
+        assertEquals(4, volume)
+    }
+
+    @Test
+    fun `a volume left raised by a crash is put back when the guard starts`() {
+        guard.onDestroy()
+        volume = 4
+        VoiceVolume(app, audio).raise()
+        assertEquals(12, volume)
+        startGuard()
+        assertEquals(4, volume)
     }
 }

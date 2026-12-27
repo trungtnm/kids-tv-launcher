@@ -13,7 +13,7 @@ no backend. minSdk 28, targetSdk 34.
 |---|---|---|
 | Home screen | `LauncherActivity.kt` | App grid, profile picker, time-lock state, QR code of the admin page |
 | Lock screen | `LockActivity.kt` | Shows why the TV is locked, PIN entry and creation, granting extra time |
-| Voice message | `VoiceController.kt`, `VoiceTimeline.kt`, `VoiceActivity.kt` | Plays a parent's recording over the running app, the timing of each step, the screen the child sees |
+| Voice message | `VoiceController.kt`, `VoiceTimeline.kt`, `VoiceVolume.kt`, `VoiceActivity.kt` | Plays a parent's recording over the running app, the timing of each step, the volume while it plays, the screen the child sees |
 | UI components | `Ui.kt` | Backdrop, focusable cards, buttons, PIN pad, lock illustrations, QR code (ZXing) |
 | Texts | `Strings.kt` | Every text shown on the TV or returned to the web page, in Vietnamese and English |
 | Guard service | `GuardService.kt` | Accessibility service: watches the foreground app, blocks, counts time, sleep timer, wake |
@@ -59,6 +59,11 @@ therefore stays paused after it is switched back on, until a parent resumes it.
 4. The button closes the screen, which reveals the app underneath, and gives back the extra
    time that passed. Quota is not affected because the launcher itself is in front.
 
+`VoiceVolume` raises the media volume to 80% of the maximum just before the recording starts
+and puts the old level and mute state back when it ends or is cut short. A volume that is
+already higher is left alone. The old level is kept on disk, so a message cut short by a
+crash or a power cut is undone when the guard service next starts.
+
 While a message is on the TV, `GuardService` puts `VoiceActivity` back in front of anything
 that covers it, including the home screen. The recording is deleted once it has been played.
 
@@ -73,6 +78,9 @@ Two JSON files in the app's `files` directory, written to a temporary file and r
 - `policy.json`: PIN salt and SHA‑256 hash, login tokens, profiles, active profile, pause
   flag, `overrideUntil`, `sleepAt`, `lang`.
 - `usage.json`: seconds watched per day, profile and package; the last 14 days are kept.
+
+The shared preferences file `voice_volume` holds the volume to go back to, only while a voice
+message plays.
 
 Parent mode lives only in memory and ends after 15 minutes, when the screen turns off,
 or when the process restarts.
@@ -356,6 +364,8 @@ when changing the code.
   only be done from a shell.
 - After a voice message the child returns to the same place in the app. If they pressed Home
   during the message, the app is launched again and may open on its own start page.
+- The app can only change the box's own volume. If the box sends sound at a fixed level over
+  HDMI, a voice message is as loud as the TV or soundbar is set.
 - Whether a streaming app pauses and continues by itself depends on that app. Unit tests
   cannot show it; try it on a box.
 

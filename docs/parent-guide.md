@@ -161,11 +161,12 @@ A few tips:
 - **Sleep timer and "Turn TV off now":** the TV closes the running app, turns the screen
   off and stops viewing. A child who turns it back on sees the paused screen until you tap
   "Resume" on your phone or unlock it with the PIN on the TV.
-- **Voice message:** tap "Record", speak for up to 60 seconds, listen to it, then tap "Play
-  on the TV". The TV pauses, plays the message, and shows the child a "Keep watching" button
-  30 seconds later. If nobody presses it within 3 minutes, the TV turns off and viewing
-  stops. If your phone does not open a recorder (common on iPhone), tap "Choose a file or
-  take a video" and take a short video: the TV plays only its sound.
+- **Voice message:** tap "Record", speak for up to 60 seconds, listen to it, then tap
+  "Play on the TV". The TV pauses, turns the volume up for the message and back again
+  afterwards, then shows the child a "Keep watching" button 30 seconds later. If nobody
+  presses it within 3 minutes, the TV turns off and viewing stops. If your phone does
+  not open a recorder (common on iPhone), tap "Choose a file or take a video" and take a
+  short video: the TV plays only its sound.
 - **Lock profile switching:** turn on "Switching profiles on the TV needs the PIN" in
   the Manage tab so a younger child cannot move to an older sibling's profile.
 
