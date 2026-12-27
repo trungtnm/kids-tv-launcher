@@ -84,6 +84,8 @@ class LauncherActivity : ComponentActivity() {
         Store.currentPkg = packageName
         appsVersion++ // picks up installs and removals made while away
         if (!Store.hasPin()) startActivity(LockActivity.intent(this, LockActivity.KIND_PARENT, ""))
+        // The Home button must not be a way out of a parent's voice message.
+        if (VoiceController.stage.value != null) startActivity(VoiceActivity.intent(this))
     }
 
     /** Address of the parents' web page, or null while the box has no LAN address. */

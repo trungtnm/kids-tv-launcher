@@ -35,7 +35,8 @@ remote. This app does that and nothing more, entirely on the box.
 | 🧸 **A plain home screen** | Only the apps a parent picked: no ads, no recommendations. One profile per child, each with its own app list, daily minutes and bedtime. |
 | 🔒 **A PIN on everything else** | Any app outside the list, including Settings and the Play Store, asks for the parent PIN. |
 | ⏰ **Limits that end kindly** | When time is up, or at bedtime, the TV shows a friendly message and an illustration instead of cutting out. |
-| 📱 **Remote control from the sofa** | Phone web admin: pause the TV, grant extra time, close the running app, launch an app, play a pasted YouTube link, set a sleep timer, wake the TV. |
+| 📱 **Remote control from the sofa** | Phone web admin: pause the TV, grant extra time, close the running app, launch an app, play a pasted YouTube link, set a sleep timer, turn the TV off or wake it. |
+| 🎙 **Voice messages** | Record a message on the phone; the TV pauses, plays it, and offers a "Keep watching" button 30 seconds later. |
 | 📊 **A viewing report** | What was watched today and a 7-day chart. |
 | 🔓 **Parent mode** | Unlocks everything for 15 minutes without counting against the child. |
 | 🌐 **Vietnamese and English** | On both the TV and the phone. |
@@ -163,12 +164,11 @@ has the uninstall steps.
 - The admin page uses plain HTTP, so keep it on the home network and never forward the
   port.
 - A technical teenager can factory-reset the box with its hardware button.
-- There are no automated tests yet; testing so far has been on a real box through `adb`.
+- Unit tests cover the timers, the lock decisions and the web API's sign-in check; how
+  streaming apps react still has to be tried on a real box.
 
 ## Roadmap
 
-- Unit tests for the policy engine (`Store.decide()`), the part where a bug would matter
-  most.
 - Expiring login tokens and optional HTTPS with a pinned self-signed certificate.
 - Per-app time budgets, in addition to the per-profile daily limit.
 - A one-step installer for people without a computer, via wireless ADB pairing.

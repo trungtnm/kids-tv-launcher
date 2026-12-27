@@ -70,6 +70,9 @@ object Store {
     private const val PIN_LOCKOUT_MS = 60_000L
     private const val USAGE_DAYS_KEPT = 14
 
+    /** Wall clock in milliseconds; tests replace it to move time. */
+    internal var clock: () -> Long = System::currentTimeMillis
+
     /** Bumped on every change so Compose screens recompose. */
     val version = mutableIntStateOf(0)
 
@@ -186,17 +189,17 @@ object Store {
     /** Seconds left in the wrong-PIN lockout, or 0. */
     @Synchronized
     fun pinLockoutSec(): Int =
-        ((pinLockedUntil - System.currentTimeMillis()) / 1000).toInt().coerceAtLeast(0)
+        ((pinLockedUntil - clock()) / 1000).toInt().coerceAtLeast(0)
 
     @Synchronized
     fun checkPin(pin: String): Boolean {
-        if (!hasPin() || System.currentTimeMillis() < pinLockedUntil) return false
+        if (!hasPin() || clock() < pinLockedUntil) return false
         val ok = MessageDigest.isEqual(hash(pinSalt, pin).toByteArray(), pinHash.toByteArray())
         if (ok) {
             pinFails = 0
         } else if (++pinFails >= MAX_PIN_FAILS) {
             pinFails = 0
-            pinLockedUntil = System.currentTimeMillis() + PIN_LOCKOUT_MS
+            pinLockedUntil = clock() + PIN_LOCKOUT_MS
         }
         return ok
     }
@@ -209,10 +212,10 @@ object Store {
 
     @Synchronized fun validToken(token: String?): Boolean = token != null && token in tokens
 
-    fun parentActive(): Boolean = System.currentTimeMillis() < parentUntil
+    fun parentActive(): Boolean = clock() < parentUntil
 
     fun startParent() {
-        parentUntil = System.currentTimeMillis() + PARENT_SESSION_MS
+        parentUntil = clock() + PARENT_SESSION_MS
         version.intValue++
     }
 
@@ -248,21 +251,45 @@ object Store {
     /** Suspends quota and bedtime (not the app whitelist) for the given minutes; 0 clears. */
     @Synchronized
     fun grantExtra(minutes: Int) {
-        overrideUntil = if (minutes <= 0) 0L else System.currentTimeMillis() + minutes * 60_000L
+        overrideUntil = if (minutes <= 0) 0L else clock() + minutes * 60_000L
+        savePolicy()
+    }
+
+    /** Extra time as it stood at one moment, to undo the minutes a voice message takes. */
+    class HeldExtra(val until: Long, val leftMs: Long)
+
+    @Synchronized
+    fun holdExtra(): HeldExtra =
+        HeldExtra(overrideUntil, (overrideUntil - clock()).coerceAtLeast(0))
+
+    /** Restores the extra time left at [held], unless a parent has changed it since. */
+    @Synchronized
+    fun giveBackExtra(held: HeldExtra) {
+        if (held.leftMs == 0L || overrideUntil != held.until) return
+        overrideUntil = clock() + held.leftMs
+        savePolicy()
+    }
+
+    /** Before a power-off: the TV stays paused until a parent resumes it, even when switched back on. */
+    @Synchronized
+    fun endViewing() {
+        paused = true
+        sleepAt = 0L
+        parentUntil = 0L
         savePolicy()
     }
 
     /** Sleep timer: the box turns off after the given minutes; 0 cancels. */
     @Synchronized
     fun setSleep(minutes: Int) {
-        sleepAt = if (minutes <= 0) 0L else System.currentTimeMillis() + minutes * 60_000L
+        sleepAt = if (minutes <= 0) 0L else clock() + minutes * 60_000L
         savePolicy()
     }
 
     /** True exactly once when the sleep timer has run out. */
     @Synchronized
     fun takeDueSleep(): Boolean {
-        if (sleepAt == 0L || System.currentTimeMillis() < sleepAt) return false
+        if (sleepAt == 0L || clock() < sleepAt) return false
         sleepAt = 0L
         savePolicy()
         return true
@@ -283,7 +310,7 @@ object Store {
 
     // ---- Usage ------------------------------------------------------------
 
-    private fun today(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+    private fun today(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(clock()))
 
     @Synchronized
     fun addUsage(pkg: String, seconds: Int) {
@@ -322,7 +349,7 @@ object Store {
     private fun inBedtime(p: Profile): Boolean {
         if (p.bedStart.isEmpty() || p.bedEnd.isEmpty() || p.bedStart == p.bedEnd) return false
         fun minutes(s: String) = s.substring(0, 2).toInt() * 60 + s.substring(3, 5).toInt()
-        val c = Calendar.getInstance()
+        val c = Calendar.getInstance().apply { timeInMillis = clock() }
         val now = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
         val start = minutes(p.bedStart)
         val end = minutes(p.bedEnd)
@@ -335,7 +362,7 @@ object Store {
         if (parentActive()) return null
         if (paused) return Verdict.Block("paused", S.PAUSED.text())
         val p = active() ?: return null
-        if (System.currentTimeMillis() < overrideUntil) return null
+        if (clock() < overrideUntil) return null
         if (inBedtime(p)) return Verdict.Block("bedtime", S.BEDTIME.text())
         if (p.dailyLimitMin > 0 && usedSec(p.id) >= p.dailyLimitMin * 60) {
             return Verdict.Block("quota", S.QUOTA.text())
@@ -368,7 +395,7 @@ object Store {
     @Synchronized
     fun stateJson(): JSONObject {
         val days = JSONObject()
-        val cal = Calendar.getInstance()
+        val cal = Calendar.getInstance().apply { timeInMillis = clock() }
         val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
         repeat(7) {
             val day = fmt.format(cal.time)
@@ -384,7 +411,7 @@ object Store {
             .put("paused", paused)
             .put("overrideUntil", overrideUntil)
             .put("sleepAt", sleepAt)
-            .put("now", System.currentTimeMillis())
+            .put("now", clock())
             .put("today", today())
             .put("todayApps", usage.optJSONObject(today()) ?: JSONObject())
             .put("days", days)
@@ -393,6 +420,7 @@ object Store {
             .put("guardRunning", GuardService.running)
             .put("parent", parentActive())
             .put("lang", lang.value)
+            .put("voice", VoiceController.stage.value?.name?.lowercase() ?: "")
             .put("awake", (app.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive)
     }
 }
