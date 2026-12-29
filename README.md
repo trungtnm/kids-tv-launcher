@@ -85,7 +85,6 @@ One Android app (Kotlin, Jetpack Compose, minSdk 28) with no backend:
 
 ```
  Phone browser ──HTTP :8765──▶ WebServer (NanoHTTPD, JSON API + admin page)
-               ──HTTPS :8766─▶
                                    │ commands
                                    ▼
  TV remote ──▶ LauncherActivity   Store (policy.json, usage.json, decide())
@@ -125,7 +124,7 @@ echo "sdk.dir=$ANDROID_HOME" > local.properties   # path to your Android SDK
 ./gradlew assembleRelease
 ```
 
-The APK lands in `app/build/outputs/apk/release/app-release.apk` (about 2 MB). It is
+The APK lands in `app/build/outputs/apk/release/app-release.apk` (about 1.7 MB). It is
 signed with the local debug key, which is enough for sideloading at home.
 
 Install it with the [quick start](#quick-start) commands above, using the APK path printed here.
@@ -162,15 +161,15 @@ has the uninstall steps.
 
 - It controls which apps open and for how long. It does not filter content inside an
   app, so use YouTube Kids or a family DNS filter for that.
-- The admin page uses plain HTTP until you install the box's own certificate on your phone, so
-  keep it on the home network and never forward the ports.
+- The admin page uses plain HTTP, so keep it on the home network and never forward the
+  port.
 - A technical teenager can factory-reset the box with its hardware button.
 - Unit tests cover the timers, the lock decisions and the web API's sign-in check; how
   streaming apps react still has to be tried on a real box.
 
 ## Roadmap
 
-- Expiring login tokens.
+- Expiring login tokens and optional HTTPS with a pinned self-signed certificate.
 - Per-app time budgets, in addition to the per-profile daily limit.
 - A one-step installer for people without a computer, via wireless ADB pairing.
 - Weekday and weekend schedules.
